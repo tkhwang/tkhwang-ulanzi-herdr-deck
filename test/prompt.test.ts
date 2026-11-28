@@ -67,6 +67,13 @@ describe("approveOption", () => {
     expect(approveOption(parsePrompt(plainMenu)!)).toBe(1);
   });
 
+  it("never picks a Yes that grants more than this one answer", () => {
+    const sessionWide = parsePrompt("Make this edit?\n❯ 1. Yes (allow all edits during this session)\n  2. No");
+    expect(approveOption(sessionWide!)).toBeNull();
+    const bare = parsePrompt("Proceed?\n  1. Yes, and don't ask again\n❯ 2. Yes.\n  3. No");
+    expect(approveOption(bare!)).toBe(2);
+  });
+
   it("finds no approval in a free-form question", () => {
     expect(approveOption(parsePrompt(question)!)).toBeNull();
   });

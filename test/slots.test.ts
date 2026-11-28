@@ -52,8 +52,10 @@ describe("assignSlots", () => {
     expect(assignSlots(ids(5), 9, 1).page).toBe(0);
   });
 
-  it("handles no slots and a single slot", () => {
+  it("handles no slots, and keeps a lone slot on an agent instead of an unreachable more key", () => {
     expect(assignSlots(ids(3), 0).views).toEqual([]);
-    expect(assignSlots(ids(3), 1).views).toEqual([{ kind: "more", hidden: 3, page: 0, pages: 3 }]);
+    const one = assignSlots(ids(3), 1, 2);
+    expect(one.views).toEqual([{ kind: "agent", number: 1, agent: expect.objectContaining({ id: "t1" }) }]);
+    expect(one.pages).toBe(1);
   });
 });

@@ -87,21 +87,49 @@ describe("approve", () => {
   it("refuses when nothing is focused or the focused agent is not blocked", async () => {
     expect(await approve(deps(fakeSource({ agents: [agent("t1")] }).source), null)).toMatchObject({ reason: "no-focus" });
     const working = fakeSource({ agents: [agent("t1", { focused: true, status: "working" })] });
-    expect(await approve(deps(working.source), null)).toMatchObject({ reason: "not-blocked" });
+    expect(await approve(deps(working.source), { id: "t1", stateChangeSeq: 100 })).toMatchObject({ reason: "not-blocked" });
     expect(working.state.sent).toEqual([]);
+  });
+
+  it("refuses an agent the deck did not show, or showed without a consistent observation", async () => {
+    const a = fakeSource({ agents: [blocked()] });
+    expect(await approve(deps(a.source), null)).toMatchObject({ ok: false, reason: "stale" });
+    expect(await deny(deps(a.source), null)).toMatchObject({ ok: false, reason: "stale" });
+    expect(await approve(deps(a.source), { id: "t1", stateChangeSeq: 0 })).toMatchObject({ ok: false, reason: "stale" });
+    expect(a.state.sent).toEqual([]);
+  });
+
+  it("refuses when the dialog on screen is not the one the LCD showed", async () => {
+    const other = "Do you want to make this edit?\n❯ 1. Yes\n  2. No";
+    const { source, state } = fakeSource({ agents: [blocked()], screens: [other] });
+    const shownPrompt = (await import("../src/core/prompt.js")).parsePrompt(MENU);
+    expect(await approve(deps(source), { id: "t1", stateChangeSeq: 100, prompt: shownPrompt })).toMatchObject({ reason: "stale" });
+    expect(state.sent).toEqual([]);
+  });
+
+  it("refuses when a newer dialog replaces the validated one before the number is sent", async () => {
+    const f = fakeSource({ agents: [blocked()] });
+    let gets = 0;
+    const src: AgentSource = {
+      ...f.source,
+      // validation sees seq 100; the re-check right after reading the screen sees a newer report
+      get: async (id) => (gets++ === 0 ? (f.state.agents.find((a) => a.id === id) ?? null) : blocked("t1", { stateChangeSeq: 200 })),
+    };
+    expect(await approve(deps(src), { id: "t1", stateChangeSeq: 100 })).toMatchObject({ reason: "stale" });
+    expect(f.state.sent).toEqual([]);
   });
 
   it("refuses free-form questions and unreadable screens", async () => {
     const q = fakeSource({ agents: [blocked()], screens: ["Which one?\n❯ 1. Folder\n  2. Page"] });
-    expect(await approve(deps(q.source), null)).toMatchObject({ reason: "no-yes" });
+    expect(await approve(deps(q.source), { id: "t1", stateChangeSeq: 100 })).toMatchObject({ reason: "no-yes" });
     const none = fakeSource({ agents: [blocked()], screens: ["no menu here"] });
-    expect(await approve(deps(none.source), null)).toMatchObject({ reason: "unreadable" });
+    expect(await approve(deps(none.source), { id: "t1", stateChangeSeq: 100 })).toMatchObject({ reason: "unreadable" });
     expect([...q.state.sent, ...none.state.sent]).toEqual([]);
   });
 
   it("sends configured keys as-is for other kinds", async () => {
     const { source, state } = fakeSource({ agents: [blocked("t1", { kind: "codex" })] });
-    await approve({ source, overrides: { codex: { approve: ["y", "enter"] } } }, null);
+    await approve({ source, overrides: { codex: { approve: ["y", "enter"] } } }, { id: "t1", stateChangeSeq: 100 });
     expect(state.sent).toEqual([["y", "enter"]]);
   });
 });

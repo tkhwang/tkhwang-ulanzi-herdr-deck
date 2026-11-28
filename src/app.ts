@@ -97,13 +97,22 @@ function lcdArt(): string {
     elapsedMs: detail && focusedDetail?.id === detail.id && focusedDetail.stateChangeSeq ? Date.now() - focusedDetail.stateChangeSeq : null,
     lang,
     blinkAlt,
-    prompt: focused?.status === "blocked" ? focusedPrompt : null,
+    prompt: detail?.status === "blocked" ? focusedPrompt : null,
     notice: notice && notice.until > Date.now() ? notice : null,
   });
 }
 
-/** Only the fields get() knows better than list(); focus and order stay from list(). */
-const pickDetail = (d: Agent) => ({ title: d.title ?? null, activity: d.activity ?? null, stateChangeSeq: d.stateChangeSeq });
+/**
+ * Fields taken from the get() observation. Status travels with stateChangeSeq, so the LCD shows
+ * the status of the very observation Approve / Deny are later checked against. Focus and order
+ * stay from list().
+ */
+const pickDetail = (d: Agent) => ({
+  status: d.status,
+  title: d.title ?? null,
+  activity: d.activity ?? null,
+  stateChangeSeq: d.stateChangeSeq,
+});
 
 function send(context: string, svg: string): void {
   if (!raster || lastArt.get(context) === svg) return;
@@ -117,8 +126,14 @@ function render(): void {
   page = assigned.page;
   shownSlots = contexts.map((context, i) => ({ context, view: assigned.views[i] as SlotView }));
   // what the deck now shows as the Approve / Deny target (also when the LCD is not placed)
+  // Approve / Deny act only on this. When list() and get() disagree about the focused agent's
+  // status, the deck has no consistent observation: seq 0 makes every response refuse as stale
+  // until the next refresh agrees.
   const focused = agents.find((a) => a.focused);
-  shown = focused ? { id: focused.id, stateChangeSeq: focusedDetail?.id === focused.id ? focusedDetail.stateChangeSeq : 0 } : null;
+  const detail = focused && focusedDetail?.id === focused.id && focusedDetail.status === focused.status ? focusedDetail : null;
+  shown = focused
+    ? { id: focused.id, stateChangeSeq: detail?.stateChangeSeq ?? 0, prompt: detail?.status === "blocked" ? focusedPrompt : null }
+    : null;
   shownSlots.forEach(({ context, view }, i) => {
     if (offline && i === 0) send(context, labelSvg(STRINGS[lang].offline, "#3f3f46"));
     else send(context, slotSvg(view, { blinkAlt, lang }));
@@ -142,15 +157,18 @@ async function refresh(): Promise<void> {
     do {
       refreshAgain = false;
       try {
+        // Read everything first, then publish it in one step: the blink timer may render while
+        // these reads are pending, and must never pair one agent with another's prompt.
         const next = await source.list();
+        const focused = next.find((a) => a.focused);
+        const detail = focused ? await source.get(focused.id).catch(() => null) : null;
+        const prompt = detail?.status === "blocked" ? parsePrompt(await source.read(detail.id).catch(() => "")) : null;
         const summary = (list: Agent[]) => list.map((a) => `${a.id}:${a.status}${a.focused ? "*" : ""}`).join(" ");
         if (offline || summary(next) !== summary(agents)) log(`agents: ${summary(next) || "(none)"}`);
         agents = next;
         offline = null;
-        const focused = next.find((a) => a.focused);
-        focusedDetail = focused ? await source.get(focused.id).catch(() => null) : null;
-        focusedPrompt =
-          focusedDetail?.status === "blocked" ? parsePrompt(await source.read(focusedDetail.id).catch(() => "")) : null;
+        focusedDetail = detail;
+        focusedPrompt = prompt;
       } catch (e) {
         if (!offline) log(`herdr unavailable: ${(e as Error).message}`);
         agents = [];

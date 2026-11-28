@@ -46,7 +46,9 @@ export function assignSlots(agents: readonly Agent[], slotCount: number, page = 
   }
   const perPage = slotCount - 1;
   if (perPage === 0) {
-    return { views: [{ kind: "more", hidden: agents.length, page: 0, pages: agents.length }], page: 0, pages: agents.length };
+    // A lone slot cannot hold both an agent and a "more" key; a "more" key alone would reach no
+    // agent. Show the first agent; the others stay reachable with Next waiting and in herdr.
+    return { views: [{ kind: "agent", number: 1, agent: agents[0] as Agent }], page: 0, pages: 1 };
   }
   const pages = Math.ceil(agents.length / perPage);
   const shown = ((page % pages) + pages) % pages;

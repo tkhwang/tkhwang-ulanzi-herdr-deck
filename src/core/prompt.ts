@@ -55,9 +55,13 @@ export function parsePrompt(screen: string): Prompt | null {
   return null;
 }
 
-/** Option number of the plain "Yes" (not "Yes, and don't ask again"), if the menu has one. */
+/**
+ * Option number of the plain "Yes", if the menu has one. Only a bare "Yes" counts: any option
+ * that adds to it ("Yes, and don't ask again", "Yes (allow all edits during this session)")
+ * grants more than this one answer and is never chosen.
+ */
 export function approveOption(prompt: Prompt): number | null {
-  const yes = prompt.options.find((o) => /^yes\b(?![,(])/i.test(o.text) && !/don'?t ask|always|again/i.test(o.text));
+  const yes = prompt.options.find((o) => /^yes[.!]?$/i.test(o.text));
   return yes ? yes.n : null;
 }
 
