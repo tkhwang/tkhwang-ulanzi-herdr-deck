@@ -46,7 +46,11 @@ pnpm install
 
 그다음 Ulanzi Studio 를 완전히 종료하고 다시 여세요. 창만 닫으면 Studio 는 계속 실행됩니다. Studio 액션 목록에 **Herdr Deck** 이 나타납니다.
 
-**키 배치.** D200 페이지에 폴더를 만들고, 왼쪽 위의 Studio 뒤로 가기 키는 그대로 둔 채 아래처럼 채웁니다.
+**키 배치.** Herdr Deck 은 폴더 안에 둡니다. 첫 화면의 키는 그대로 두고, 덱을 여는 키 하나만 더합니다.
+
+1. **덱을 여는 키 만들기.** D200 첫 페이지의 빈 키에 Studio 의 폴더 액션(액션 목록의 "Pages" 묶음)을 끌어다 놓습니다. 쓰지 않는 폴더를 바꿔 써도 됩니다. "Herdr" 같은 제목을 붙이면 찾기 쉽습니다.
+2. **폴더 열기.** Studio 에서 그 키를 두 번 누릅니다. 왼쪽 위에 Studio 의 뒤로 가기 키가 생기는데, 첫 페이지로 돌아가는 키이니 그대로 둡니다.
+3. **폴더 채우기.** 아래처럼 채웁니다.
 
 | 키 | 액션 |
 | --- | --- |
@@ -57,6 +61,12 @@ pnpm install
 폴더를 여는 키의 위치는 자유입니다. `install.sh` 는 플러그인만 설치하고, 프로필이나 키 배치는 바꾸지 않습니다. 빈 키에 새 폴더를 만들어도 되고, 쓰지 않는 폴더를 바꿔 써도 됩니다. 예를 들어 Studio 기본 D200 프로필의 `2_2` 키는 웹사이트 바로가기를 모아 둔 "AI Solutions" 폴더입니다. 이 폴더를 비우고 Herdr Deck 으로 채우면, 첫 화면의 다른 키는 그대로 둔 채 쓸 수 있습니다.
 
 LCD 에 그림이 제대로 나오려면 `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/` 아래 그 폴더 페이지의 `manifest.json` 에서 Prompt Display 액션에 `"ActionParam": {"SmallViewMode": 2}` 가 있어야 합니다. 없으면 Studio 시계가 그 위에 겹칩니다. 프로필 파일을 직접 고칠 때는 Studio 를 종료하고 `UlanziDeck` 폴더를 먼저 백업하세요.
+
+**배치 점검.** `install.sh` 는 마지막에 프로필을 읽기만 하는 점검을 합니다. Herdr Deck 키가 아직 없으면 위의 배치 순서를 안내하고, 폴더가 있으면 그 폴더 페이지의 `manifest.json` 경로와 그 폴더를 여는 첫 화면 키를 보여 주고, 남은 문제를 알려 줍니다. 폴더를 여는 키가 없는 경우, 덱 키를 폴더가 아닌 페이지에 바로 놓은 경우, 뒤로 가기 키가 없는 경우, 빠지거나 자리가 틀린 키, LCD 에 `SmallViewMode` 가 없는 경우입니다. 키를 배치한 뒤 따로 돌릴 수도 있습니다 (프로필이 저장되도록 Studio 를 먼저 종료하세요).
+
+```sh
+node scripts/check-layout.mjs
+```
 
 ## 설정
 
@@ -80,6 +90,17 @@ LCD 에 그림이 제대로 나오려면 `~/Library/Application Support/Ulanzi/U
 | `fontPath` | `/System/Library/Fonts/Supplemental/AppleGothic.ttf` (키 글자는 macOS 글꼴로 그리며, 글꼴은 배포에 넣지 않음) |
 
 플러그인 로그는 `~/Library/Logs/herdrdeck/plugin.log` 에 남습니다.
+
+## 제거
+
+Ulanzi Studio 를 종료한 뒤 실행합니다.
+
+```sh
+./scripts/uninstall.sh           # Studio 의 Plugins 폴더에서 플러그인을 지움
+./scripts/uninstall.sh --purge   # ~/Library/Logs/herdrdeck 과 ~/.config/herdrdeck 도 지움
+```
+
+프로필은 바뀌지 않습니다. Herdr Deck 액션이 있던 키는 그 자리에 남으니, Studio 에서 지우거나 다른 용도로 쓰세요.
 
 ## 제한
 

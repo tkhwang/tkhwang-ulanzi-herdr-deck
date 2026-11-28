@@ -46,7 +46,11 @@ pnpm install
 
 Then fully quit Ulanzi Studio (closing the window leaves it running) and open it again. The **Herdr Deck** actions appear in Studio's action list.
 
-**Lay out the keys.** Create a folder on a D200 page and fill it, leaving Studio's back key at the top left:
+**Lay out the keys.** The Herdr Deck lives in a folder, so your first page keeps its keys and gains one key that opens the deck:
+
+1. **Make the key that opens the deck.** On the first D200 page, drag Studio's folder action (the "Pages" group of the action list) onto a free key, or reuse a folder you do not need. A title such as "Herdr" makes it easy to spot.
+2. **Open the folder** (double-click the key in Studio). Studio puts its back key at the top left; leave it there, it takes you back to the first page.
+3. **Fill the folder** as below.
 
 | Keys | Action |
 | --- | --- |
@@ -57,6 +61,12 @@ Then fully quit Ulanzi Studio (closing the window leaves it running) and open it
 Which key opens the folder is up to you; `install.sh` only installs the plugin and never changes your profiles or keys. You can add the folder on a free key, or reuse a folder you do not need. For example, the `2_2` key of Studio's default D200 profile is an "AI Solutions" folder of website shortcuts, which can be emptied and refilled as the Herdr Deck while the rest of the first page stays as it is.
 
 The LCD needs `"ActionParam": {"SmallViewMode": 2}` on the Prompt Display action in the folder page's `manifest.json` under `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/`; otherwise Studio draws its clock over it. Quit Studio and back up the `UlanziDeck` folder before editing profile files by hand.
+
+**Check the layout.** `install.sh` ends with a read-only check of your profiles. With no Herdr Deck keys yet it prints the steps above; once the folder exists it names the folder page's `manifest.json` and the first-page key that opens it, and lists what is still wrong: no key opening the folder, the deck keys placed on a page instead of in a folder, a missing back key, a key that is missing or in the wrong spot, or an LCD that still lacks `SmallViewMode`. Run it on its own after laying out the keys (quit Studio first so the profile is saved):
+
+```sh
+node scripts/check-layout.mjs
+```
 
 ## Configure
 
@@ -80,6 +90,17 @@ Everything is optional. Create `~/.config/herdrdeck/config.json` only for what y
 | `fontPath` | `/System/Library/Fonts/Supplemental/AppleGothic.ttf` (key text is drawn with a macOS font; no font is bundled) |
 
 The plugin logs to `~/Library/Logs/herdrdeck/plugin.log`.
+
+## Uninstall
+
+Quit Ulanzi Studio, then:
+
+```sh
+./scripts/uninstall.sh           # removes the plugin from Studio's Plugins folder
+./scripts/uninstall.sh --purge   # also removes ~/Library/Logs/herdrdeck and ~/.config/herdrdeck
+```
+
+Your profiles are not changed. Keys that held Herdr Deck actions stay where they were; clear or reuse them in Studio.
 
 ## Limits
 

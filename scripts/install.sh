@@ -23,4 +23,6 @@ rsync -a --delete --exclude ".DS_Store" "$ROOT/$PLUGIN_NAME/" "$TARGET/"
 
 echo "Installed to $TARGET"
 echo "Fully quit Ulanzi Studio (closing the window keeps it running) and open it again to load it."
-echo "Your profiles and keys were not changed. To lay out the Herdr Deck keys, see \"Lay out the keys\" in README.md."
+echo "Your profiles and keys were not changed."
+# Read-only: prints the first-time layout guide, or what the existing Herdr Deck folder still needs.
+node "$ROOT/scripts/check-layout.mjs" "$STUDIO_DIR"

@@ -150,7 +150,9 @@ tkhwang-ulanzi-herdr-deck/
 │  ├─ resources/        (아이콘)
 │  └─ plugin/app.js     ← 빌드 결과물 (gitignore)
 ├─ profiles/Herdr-D200.ulanziDeckProfile
-├─ scripts/install.sh   (빌드 → Plugins/ 에 복사)
+├─ scripts/install.sh   (빌드 → Plugins/ 에 복사 → 배치 점검)
+├─ scripts/uninstall.sh (Plugins/ 에서 제거, --purge 는 로그·설정도)
+├─ scripts/check-layout.mjs (프로필을 읽기만 하는 배치 점검·첫 배치 안내)
 ├─ package.json, tsconfig.json
 └─ docs/design.md
 ```
