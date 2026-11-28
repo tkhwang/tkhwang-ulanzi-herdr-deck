@@ -1,16 +1,18 @@
 // Plugin entry, run by Ulanzi Studio's bundled Node as
 // `node plugin/app.js <address> <port> <language> <studio version>`.
 //
-// Stage 2: agent keys show live status (colour, number, kind, folder; blocked blinks;
-// the focused agent gets a white border). Pressing an agent key focuses it. The wide LCD
-// shows the focused agent's details (LCD touches go to Studio, not to the plugin).
-// Approve / Deny / Next Waiting behaviour lands in stage 3.
+// Agent keys show live status (colour, number, kind badge, folder; blocked blinks; the focused
+// agent gets a white border) and focus their agent when pressed. The wide LCD shows the focused
+// agent's details and its pending question (LCD touches go to Studio, not to the plugin).
+// Approve / Deny answer the focused agent; Next waiting moves focus to the next blocked agent.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import UlanziApi, { type UlanziEvent } from "./vendor/ulanzi/libs/ulanziApi.js";
 import { loadConfig } from "./core/config.js";
 import { log, LOG_PATH } from "./core/log.js";
+import { parsePrompt, type Prompt } from "./core/prompt.js";
+import { approve, deny, nextWaiting, type Outcome, type Shown } from "./core/respond.js";
 import { assignSlots, orderKeys, type SlotView } from "./core/slots.js";
 import type { Agent } from "./core/source.js";
 import { resolveLang, STRINGS } from "./deck/i18n.js";
@@ -22,6 +24,7 @@ export const PLUGIN_UUID = "app.tkbetter.herdrdeck.ulanzi";
 const BUNDLE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const BLINK_MS = 600;
 const PRESS_DEBOUNCE_MS = 200;
+const NOTICE_MS = 2500;
 
 const { config, error: configError } = loadConfig();
 // Studio passes `<address> <port> <language> <version>`. The SDK consumes process.argv on its
@@ -60,6 +63,11 @@ let blinkAlt = false;
 let shownSlots: { context: string; view: SlotView }[] = [];
 /** get() details of the focused agent (title, activity, status_ms) for the LCD. */
 let focusedDetail: Agent | null = null;
+/** The focused agent's pending dialog, read from its screen while it is blocked. */
+let focusedPrompt: Prompt | null = null;
+/** What the LCD last showed: Approve / Deny act only if this still holds. */
+let shown: Shown | null = null;
+let notice: { text: string; ok: boolean; until: number } | null = null;
 
 function slotContexts(): string[] {
   const byKey = new Map<string, string>();
@@ -89,6 +97,8 @@ function lcdArt(): string {
     elapsedMs: detail && focusedDetail?.id === detail.id && focusedDetail.stateChangeSeq ? Date.now() - focusedDetail.stateChangeSeq : null,
     lang,
     blinkAlt,
+    prompt: focused?.status === "blocked" ? focusedPrompt : null,
+    notice: notice && notice.until > Date.now() ? notice : null,
   });
 }
 
@@ -106,6 +116,9 @@ function render(): void {
   const assigned = assignSlots(agents, contexts.length, page);
   page = assigned.page;
   shownSlots = contexts.map((context, i) => ({ context, view: assigned.views[i] as SlotView }));
+  // what the deck now shows as the Approve / Deny target (also when the LCD is not placed)
+  const focused = agents.find((a) => a.focused);
+  shown = focused ? { id: focused.id, stateChangeSeq: focusedDetail?.id === focused.id ? focusedDetail.stateChangeSeq : 0 } : null;
   shownSlots.forEach(({ context, view }, i) => {
     if (offline && i === 0) send(context, labelSvg(STRINGS[lang].offline, "#3f3f46"));
     else send(context, slotSvg(view, { blinkAlt, lang }));
@@ -136,10 +149,13 @@ async function refresh(): Promise<void> {
         offline = null;
         const focused = next.find((a) => a.focused);
         focusedDetail = focused ? await source.get(focused.id).catch(() => null) : null;
+        focusedPrompt =
+          focusedDetail?.status === "blocked" ? parsePrompt(await source.read(focusedDetail.id).catch(() => "")) : null;
       } catch (e) {
         if (!offline) log(`herdr unavailable: ${(e as Error).message}`);
         agents = [];
         focusedDetail = null;
+        focusedPrompt = null;
         offline = (e as Error).message;
       }
       render();
@@ -147,6 +163,37 @@ async function refresh(): Promise<void> {
   } finally {
     refreshing = false;
   }
+}
+
+// ---------------- shared keys ----------------
+function showNotice(text: string, ok: boolean): void {
+  notice = { text, ok, until: Date.now() + NOTICE_MS };
+  render();
+  setTimeout(render, NOTICE_MS + 50); // drop the banner
+}
+
+let responding = false; // one shared-key action at a time: never queue a second keystroke
+async function shared(action: string): Promise<void> {
+  if (responding) return;
+  responding = true;
+  try {
+    const deps = { source, overrides: config.responses };
+    let outcome: Outcome;
+    if (action === "approve") outcome = await approve(deps, shown);
+    else if (action === "deny") outcome = await deny(deps, shown);
+    else if (action === "nextblocked") outcome = await nextWaiting(deps);
+    else return;
+    const key = outcome.ok ? outcome.action : outcome.reason;
+    const sentKeys = outcome.ok && outcome.keys ? ` keys=${outcome.keys.join("+")}` : "";
+    log(`${action}: ${key}${outcome.agent ? ` ${outcome.agent.id}` : ""}${sentKeys}`);
+    showNotice(STRINGS[lang].notice[key], outcome.ok);
+  } catch (err) {
+    log(`${action} failed: ${(err as Error).message}`);
+    showNotice(STRINGS[lang].notice.failed, false);
+  } finally {
+    responding = false;
+  }
+  void refresh();
 }
 
 // ---------------- presses ----------------
@@ -159,7 +206,7 @@ async function press(e: UlanziEvent): Promise<void> {
   lastPress.set(e.context, now);
 
   if (k.action !== "slot") {
-    log(`press ${k.action} at ${k.key} (not implemented yet)`);
+    await shared(k.action);
     return;
   }
   const view = shownSlots.find((s) => s.context === e.context)?.view;

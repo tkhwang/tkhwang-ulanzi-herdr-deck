@@ -9,7 +9,7 @@ import { loadConfig, parseConfig } from "../src/core/config.js";
 describe("config", () => {
   it("uses defaults when the file is missing", () => {
     expect(loadConfig("/nonexistent/config.json")).toEqual({
-      config: { hcPath: null, herdrAppPath: null, fontPath: null, language: null },
+      config: { hcPath: null, herdrAppPath: null, fontPath: null, language: null, responses: {} },
       error: null,
     });
   });
@@ -20,8 +20,17 @@ describe("config", () => {
       herdrAppPath: null,
       fontPath: null,
       language: "ko",
+      responses: {},
     });
     expect(parseConfig({ language: "ja" }).language).toBeNull();
+  });
+
+  it("reads per-kind response keys and drops malformed ones", () => {
+    expect(
+      parseConfig({
+        responses: { codex: { approve: ["y", "enter"], deny: ["n"] }, grok: { approve: [] }, bad: "x", claude: { deny: ["esc", 3] } },
+      }).responses,
+    ).toEqual({ codex: { approve: ["y", "enter"], deny: ["n"] } });
   });
 
   it("reports a broken file but still returns defaults", () => {

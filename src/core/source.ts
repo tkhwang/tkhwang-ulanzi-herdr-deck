@@ -31,6 +31,8 @@ export interface AgentSource {
   /** One agent, or null when it no longer exists. */
   get(id: string): Promise<Agent | null>;
   focus(id: string): Promise<void>;
+  /** The agent's current screen as plain text (used to read a pending question). */
+  read(id: string): Promise<string>;
   sendKeys(id: string, keys: readonly string[]): Promise<void>;
   /**
    * Call `onChange` whenever the agent set or any status may have changed.

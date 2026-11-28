@@ -4,6 +4,7 @@
 //   background colour = status,   thick white border + inverted number badge = focused agent.
 import type { Agent, AgentStatus } from "../core/source.js";
 import type { SlotView } from "../core/slots.js";
+import type { Prompt } from "../core/prompt.js";
 import { STRINGS, type Lang } from "./i18n.js";
 
 export const KEY_SIZE = 144;
@@ -187,6 +188,10 @@ export interface LcdModel {
   readonly elapsedMs: number | null;
   readonly lang: Lang;
   readonly blinkAlt?: boolean;
+  /** Dialog read from the focused agent's screen while it is blocked. */
+  readonly prompt?: Prompt | null;
+  /** Short banner after a shared-key press, shown instead of the summary line. */
+  readonly notice?: { readonly text: string; readonly ok: boolean } | null;
 }
 
 /**
@@ -200,7 +205,10 @@ export function lcdSvg(m: LcdModel): string {
   const W = LCD_WIDTH;
   const H = LCD_HEIGHT;
   const parts: string[] = [`<rect width="${W}" height="${H}" rx="14" fill="#0f0f12"/>`];
-  const footer = text(16, H - 14, 15, "#71717a", fitText(strings.counts(m.counts.blocked, m.counts.working, m.counts.total), 15, W - 32));
+  const footer = m.notice
+    ? `<rect x="0" y="${H - 32}" width="${W}" height="32" rx="10" fill="${m.notice.ok ? "#15803d" : "#b45309"}"/>` +
+      text(16, H - 10, 16, "#ffffff", fitText(m.notice.text, 16, W - 32), { bold: true })
+    : text(16, H - 14, 15, "#71717a", fitText(strings.counts(m.counts.blocked, m.counts.working, m.counts.total), 15, W - 32));
 
   if (!m.focused) {
     parts.push(text(W / 2, 92, 24, "#a1a1aa", strings.noFocus, { anchor: "middle", bold: true }), footer);
@@ -223,7 +231,15 @@ export function lcdSvg(m: LcdModel): string {
   const titleLines = wrapText(title, 22, maxW);
   titleLines.forEach((line, i) => parts.push(text(x, 32 + i * 27, 22, "#fafafa", line, { bold: true })));
   const activityTop = 32 + titleLines.length * 27 + 2;
-  if (agent.activity) {
+  if (m.prompt && agent.status === "blocked") {
+    // the pending dialog: its question, then the options on one line ("1 Yes · 2 … · 3 No…")
+    const lines: string[] = [];
+    if (m.prompt.question) lines.push(fitText(m.prompt.question, 16, maxW));
+    lines.push(fitText(m.prompt.options.map((o) => `${o.n} ${o.text}`).join(" · "), 16, maxW));
+    lines.slice(0, titleLines.length > 1 ? 1 : 2).forEach((line, i) =>
+      parts.push(text(x, activityTop + i * 20, 16, i === lines.length - 1 ? "#fde68a" : "#d4d4d8", line)),
+    );
+  } else if (agent.activity) {
     wrapText(agent.activity, 16, maxW, titleLines.length > 1 ? 1 : 2).forEach((line, i) =>
       parts.push(text(x, activityTop + i * 20, 16, "#d4d4d8", line)),
     );

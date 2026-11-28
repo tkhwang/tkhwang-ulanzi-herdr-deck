@@ -60,15 +60,20 @@ herdr 데스크톱 앱(herdr-app + herdr-core `hc`)이 실행 중인 coding agen
   - 터미널에서 focus 를 옮겨도 그 agent 가 대상이 된다.
   - 대상 agent 의 키는 굵은 흰색 테두리로 표시한다 (agent 키 항목 참고).
   - 대상이 blocked 가 아니면 보내지 않고 LCD 에 "응답 대기 아님" 을 잠깐 표시한다.
-- 승인: 대상 agent 가 blocked 일 때 agent 종류별 승인 키 조합을 보낸다.
-- 거부: 대상 agent 가 blocked 일 때 거부 키 조합을 보낸다.
-- 다음대기: blocked agent 로 차례로 focus 를 옮긴다.
+- 승인: 대상 agent 가 blocked 일 때 agent 종류별 승인 키를 보낸다.
+  - Claude Code: 화면(`hc read`)에서 번호 메뉴를 읽어, 그냥 "Yes" 인 항목 번호(보통 `1`)를 누른다. "Yes, and don't ask again" 은 고르지 않는다.
+    - 번호만으로 제출되지 않는 메뉴를 위해, 0.4초 뒤 **같은 질문이 같은 상태(`status_ms`)로 그대로 떠 있고 그 항목에 커서가 있을 때만** Enter 를 더 보낸다. 그 사이 새 질문이 떴으면 Enter 를 보내지 않는다.
+    - 메뉴를 읽지 못하거나 "Yes" 가 없는 질문(자유 선택지)이면 보내지 않고 "터미널에서 답하세요" 를 알린다.
+  - 그 밖의 종류: Enter. 설정 `responses` 로 종류별 키를 바꿀 수 있다.
+- 거부: 대상 agent 가 blocked 일 때 Esc (설정으로 변경 가능).
+- 다음 응답: 지금 focus 된 agent 다음의 blocked agent 로 focus 를 옮긴다 (끝에서 처음으로 돈다).
+- 공용 키는 한 번에 하나만 처리한다. 결과(보냄, 응답 대기 아님, 화면이 바뀜 등)는 LCD 아래쪽에 2.5초간 띠로 표시한다.
 - 넓은 LCD (Prompt Display, 458×196): focus 된 agent(승인/거부 대상)의 세부 정보를 표시한다.
   - 왼쪽: 상태색 칸에 키 번호와 상태 (다른 페이지에 있으면 번호 대신 `·`). blocked 이면 키와 함께 깜빡인다.
   - 오른쪽: 세션 제목(`hc get` 의 `title`, 없으면 space 이름), 지금 하는 일(`status.msg`), 종류 · 폴더 · 상태 유지 시간(`status_ms` 기준).
   - 아래: 전체 요약 (응답 필요 · 작업 중 · 전체 수).
   - focus 된 agent 가 없으면 "선택된 agent 없음" 과 요약만 표시한다.
-  - 4단계에서 blocked 일 때 질문 화면(`hc read`)을 더한다.
+  - blocked 일 때는 지금 하는 일 대신 질문과 선택지(`hc read` 로 읽은 번호 메뉴)를 보여 준다.
   - 프로필의 `3_2` 액션에 `"ActionParam": {"SmallViewMode": 2}` 가 있어야 플러그인 그림만 보인다.
     - 값이 없거나 `1` 이면 Studio 시계 위젯이 그림 위에 겹친다 (실장치 확인). 프리셋 프로필에도 반드시 넣는다.
   - LCD 터치는 플러그인에 오지 않는다 (`run`·`keydown`·`keyup` 모두 없음, Studio 가 가져감). LCD 에는 누름 동작을 두지 않는다.
@@ -78,6 +83,7 @@ herdr 데스크톱 앱(herdr-app + herdr-core `hc`)이 실행 중인 coding agen
 - Claude Code 를 먼저 지원한다: 승인 `1` + Enter, 거부 Esc.
 - 다른 agent 종류는 설정에서 추가한다. 설정에 없는 종류는 Enter / Esc.
 - 사용자 설정: `~/.config/herdrdeck/config.json`.
+  - `responses`: 종류 이름 일부를 키로, 승인·거부 키를 바꾼다. 예: `{"codex": {"approve": ["y", "enter"], "deny": ["n", "enter"]}}`. 키 이름은 `hc keys` 와 같다 (`enter`, `esc`, `1`, `ctrl+c` …).
   - `language`: 키 글자 언어 `"ko"` / `"en"`. 없으면 Ulanzi Studio 언어(플러그인 실행 인자, 예: `en-US`)를 따르고, 한국어가 아니면 영어로 쓴다.
   - `hcPath`, `herdrAppPath`, `fontPath`: 실행 파일·글꼴 경로를 바꿀 때만 쓴다.
   - 파일이 없어도 위 기본값으로 동작한다.
@@ -222,7 +228,8 @@ tkhwang-ulanzi-herdr-deck/
 - 2026-11-28 · LCD 시계 겹침 → `3_2` 액션 `SmallViewMode: 2` · ulanzi-orca-skill 프로필과 같은 값, 실장치에서 해결 확인
 - 2026-11-28 · 종류 표시 → 오른쪽 위 종류 배지(색 + 이니셜), 바탕색은 상태 유지 · 상태가 더 중요, 종류는 작게 구분
 - 2026-11-28 · 상태 글자 → 여유 · 진행 중 · 응답 필요 · 완료 · 오류, 공용 키 "다음 응답" · "대기" 가 blocked 와 헷갈림
+- 2026-11-28 · 승인 방식 → 화면의 번호 메뉴에서 그냥 "Yes" 번호를 누르고, 같은 질문이 남아 있을 때만 Enter · blocked 만으로는 어떤 선택지가 강조됐는지 알 수 없음, 새 질문에 잘못 답하지 않기
 ## 후속 확인
 
 - `herdr-app ls` 의 space → tab → terminal 순서가 창의 agent 목록(`agent.next`) 순서와 같은지 실제 창에서 확인한다.
-- 실제 D200 에서 Claude Code 승인 화면에 `1` + Enter / Esc 가 의도대로 동작하는지 확인한다.
+- 실제 D200 에서 Claude Code 승인 화면에 승인(번호 [+ Enter]) / 거부(Esc) 가 의도대로 동작하는지 확인한다. 번호만으로 제출되는지도 로그로 확인한다.

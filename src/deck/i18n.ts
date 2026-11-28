@@ -16,6 +16,11 @@ export interface Strings {
   readonly elapsed: (ms: number) => string;
   /** One-line summary of all agents for the LCD footer. */
   readonly counts: (blocked: number, working: number, total: number) => string;
+  /** Short LCD banners after a shared-key press. */
+  readonly notice: Record<
+    "approved" | "denied" | "focused" | "no-focus" | "not-blocked" | "stale" | "unreadable" | "no-yes" | "none-waiting" | "failed",
+    string
+  >;
 }
 
 function span(ms: number): { h: number; m: number } | null {
@@ -39,6 +44,18 @@ export const STRINGS: Record<Lang, Strings> = {
       return s.h ? `${s.h}시간 ${s.m}분째` : `${s.m}분째`;
     },
     counts: (blocked, working, total) => `응답 필요 ${blocked} · 진행 중 ${working} · 전체 ${total}`,
+    notice: {
+      approved: "승인을 보냈습니다",
+      denied: "거부를 보냈습니다",
+      focused: "응답 필요한 agent 로 이동",
+      "no-focus": "선택된 agent 가 없습니다",
+      "not-blocked": "응답을 기다리지 않습니다",
+      stale: "화면이 바뀌었습니다. 다시 확인 후 누르세요",
+      unreadable: "질문을 읽지 못했습니다. 터미널에서 답하세요",
+      "no-yes": "승인할 수 없는 질문입니다. 터미널에서 답하세요",
+      "none-waiting": "응답 필요한 agent 가 없습니다",
+      failed: "보내지 못했습니다",
+    },
   },
   en: {
     status: { idle: "Idle", working: "Working", blocked: "Needs input", done: "Done", error: "Error", unknown: "Unknown" },
@@ -54,6 +71,18 @@ export const STRINGS: Record<Lang, Strings> = {
       return s.h ? `${s.h}h ${s.m}m` : `${s.m}m`;
     },
     counts: (blocked, working, total) => `Needs input ${blocked} · Working ${working} · All ${total}`,
+    notice: {
+      approved: "Approve sent",
+      denied: "Deny sent",
+      focused: "Moved to an agent needing input",
+      "no-focus": "No agent focused",
+      "not-blocked": "Not waiting for input",
+      stale: "Screen changed. Check and press again",
+      unreadable: "Could not read the question. Answer in the terminal",
+      "no-yes": "Not a yes/no approval. Answer in the terminal",
+      "none-waiting": "No agent needs input",
+      failed: "Could not send",
+    },
   },
 };
 

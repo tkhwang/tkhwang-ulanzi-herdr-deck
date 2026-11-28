@@ -1,7 +1,7 @@
 // AgentSource for the herdr desktop app.
 //   order + focus : `herdr-app ls` / `herdr-app status`  (what the window shows)
 //   status detail : `hc get <t> --json`                    (status_ms for the stale-press check)
-//   actions       : `herdr-app do agent.focus`, `hc keys`
+//   actions       : `herdr-app do agent.focus`, `hc keys`, `hc read` (pending question)
 //   change hints  : `hc events --json` (core) + a short poll (window focus/order is not in hc events)
 import type { ChildProcess } from "node:child_process";
 
@@ -161,6 +161,11 @@ export class HcSource implements AgentSource {
 
   async focus(id: string): Promise<void> {
     await this.run(this.app, ["do", "agent.focus", "--terminal", id]);
+  }
+
+  async read(id: string): Promise<string> {
+    const r = await runJson<{ text?: string }>(this.run, this.hc, ["read", id, "--json"]);
+    return r.text ?? "";
   }
 
   async sendKeys(id: string, keys: readonly string[]): Promise<void> {
