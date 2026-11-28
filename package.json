@@ -10,7 +10,8 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "check": "pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm typecheck && pnpm test && pnpm build",
+    "readme:deck": "node scripts/readme-deck.mjs"
   },
   "dependencies": {
     "@resvg/resvg-wasm": "^2.6.2",
