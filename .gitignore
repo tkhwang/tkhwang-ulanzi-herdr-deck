@@ -1,0 +1,6 @@
+node_modules/
+.DS_Store
+
+# build output: produced by `pnpm build` into the plugin folder
+app.tkbetter.herdrdeck.ulanzi.ulanziPlugin/plugin/
+app.tkbetter.herdrdeck.ulanzi.ulanziPlugin/licenses/

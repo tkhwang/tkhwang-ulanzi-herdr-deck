@@ -1,0 +1,8 @@
+This directory is vendored from UlanziTechnology/plugin-common-node
+(https://github.com/UlanziTechnology/plugin-common-node), licensed under
+the Apache License 2.0 (see LICENSE in this directory).
+
+Source commit: 9e478b2586a4ebdadbd590fc8f80519df18a8d32
+
+Modifications: none. Upstream files are copied as-is.
+Added by herdrdeck: libs/ulanziApi.d.ts (TypeScript declarations for the members we use).
