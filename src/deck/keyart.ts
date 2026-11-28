@@ -155,11 +155,7 @@ export function slotSvg(view: SlotView, opts: ArtOptions = {}): string {
   parts.push(text(36, 47, numStr.length > 1 ? 26 : 32, badgeText, numStr, { anchor: "middle", bold: true }));
 
   // agent kind badge, top-right: brand colour + initial, white ring so it reads on any status colour
-  const badge = kindBadge(agent.kind);
-  if (badge) {
-    parts.push(`<circle cx="112" cy="34" r="19" fill="${badge.color}" stroke="#ffffff" stroke-width="3"/>`);
-    parts.push(text(112, 43, 24, "#ffffff", badge.letter, { anchor: "middle", bold: true }));
-  }
+  parts.push(badgeSvg(agent.kind, 112, 34, 19));
 
   parts.push(text(14, 88, 21, "#ffffff", fitText(strings.status[agent.status], 21, 116), { bold: true }));
   wrapText(folder, 15, 118).forEach((line, i) => parts.push(text(14, 110 + i * 18, 15, "rgba(255,255,255,0.88)", line)));
@@ -177,6 +173,17 @@ export function labelSvg(title: string, bg: string): string {
   return svg(
     `<rect width="144" height="144" rx="18" fill="${bg}"/>` +
       lines.map((line, i) => text(72, top + i * 30, 24, "#ffffff", line, { anchor: "middle", bold: true })).join(""),
+  );
+}
+
+/** Kind badge (coloured circle + initial, white ring) centred at (cx, cy); "" when the kind is unknown. */
+function badgeSvg(kind: string | null, cx: number, cy: number, r: number): string {
+  const badge = kindBadge(kind);
+  if (!badge) return "";
+  const size = Math.round(r * 1.26);
+  return (
+    `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${badge.color}" stroke="#ffffff" stroke-width="3"/>` +
+    text(cx, cy + Math.round(size * 0.37), size, "#ffffff", badge.letter, { anchor: "middle", bold: true })
   );
 }
 
@@ -205,49 +212,68 @@ export function lcdSvg(m: LcdModel): string {
   const W = LCD_WIDTH;
   const H = LCD_HEIGHT;
   const parts: string[] = [`<rect width="${W}" height="${H}" rx="14" fill="#0f0f12"/>`];
-  const footer = m.notice
-    ? `<rect x="0" y="${H - 32}" width="${W}" height="32" rx="10" fill="${m.notice.ok ? "#15803d" : "#b45309"}"/>` +
-      text(16, H - 10, 16, "#ffffff", fitText(m.notice.text, 16, W - 32), { bold: true })
-    : text(16, H - 14, 15, "#71717a", fitText(strings.counts(m.counts.blocked, m.counts.working, m.counts.total), 15, W - 32));
+  const countsText = strings.counts(m.counts.blocked, m.counts.working, m.counts.total);
 
   if (!m.focused) {
-    parts.push(text(W / 2, 92, 24, "#a1a1aa", strings.noFocus, { anchor: "middle", bold: true }), footer);
+    parts.push(text(W / 2, 92, 24, "#a1a1aa", strings.noFocus, { anchor: "middle", bold: true }));
+    parts.push(footerSvg(m.notice ?? null, countsText, 0, W));
     return svg(parts.join(""), W, H);
   }
 
   const { agent, number } = m.focused;
   const style = STATUS_STYLE[agent.status];
   const bg = m.blinkAlt && style.bgAlt ? style.bgAlt : style.bg;
-  const panelW = 118;
-  parts.push(`<rect width="${panelW}" height="${H - 34}" rx="14" fill="${bg}"/>`);
-  parts.push(text(panelW / 2, 82, 56, "#ffffff", number === null ? "·" : String(number), { anchor: "middle", bold: true }));
-  wrapText(strings.status[agent.status], 18, panelW - 16).forEach((line, i) =>
-    parts.push(text(panelW / 2, 116 + i * 20, 18, "#ffffff", line, { anchor: "middle", bold: true })),
-  );
 
-  const x = panelW + 16;
-  const maxW = W - x - 14;
+  // The LCD's full height is about one physical key tall, so the status tile is drawn in key
+  // coordinates (144) and scaled to the LCD height (196): it looks the same size as the keys.
+  const tile = H;
+  const k = tile / KEY_SIZE;
+  const numStr = number === null ? "·" : String(number);
+  const tileBody = [
+    `<rect width="${KEY_SIZE}" height="${KEY_SIZE}" rx="18" fill="${bg}"/>`,
+    // inverted like the focused key's badge: the LCD always shows the focused agent
+    `<circle cx="36" cy="36" r="24" fill="#ffffff"/>`,
+    text(36, 47, numStr.length > 1 ? 26 : 32, bg, numStr, { anchor: "middle", bold: true }),
+    badgeSvg(agent.kind, 112, 34, 19),
+    ...wrapText(strings.status[agent.status], 21, 120).map((line, i) => text(14, 96 + i * 25, 21, "#ffffff", line, { bold: true })),
+  ].join("");
+  parts.push(`<g transform="scale(${k.toFixed(4)})">${tileBody}</g>`);
+
+  const x = tile + 14;
+  const maxW = W - x - 10;
   const title = agent.title || agent.label || agent.id;
-  const titleLines = wrapText(title, 22, maxW);
-  titleLines.forEach((line, i) => parts.push(text(x, 32 + i * 27, 22, "#fafafa", line, { bold: true })));
-  const activityTop = 32 + titleLines.length * 27 + 2;
+  const titleLines = wrapText(title, 20, maxW);
+  titleLines.forEach((line, i) => parts.push(text(x, 30 + i * 25, 20, "#fafafa", line, { bold: true })));
+  const activityTop = 30 + titleLines.length * 25 + 2;
   if (m.prompt && agent.status === "blocked") {
     // the pending dialog: its question, then the options on one line ("1 Yes · 2 … · 3 No…")
     const lines: string[] = [];
-    if (m.prompt.question) lines.push(fitText(m.prompt.question, 16, maxW));
-    lines.push(fitText(m.prompt.options.map((o) => `${o.n} ${o.text}`).join(" · "), 16, maxW));
+    if (m.prompt.question) lines.push(fitText(m.prompt.question, 15, maxW));
+    lines.push(fitText(m.prompt.options.map((o) => `${o.n} ${o.text}`).join(" · "), 15, maxW));
     lines.slice(0, titleLines.length > 1 ? 1 : 2).forEach((line, i) =>
-      parts.push(text(x, activityTop + i * 20, 16, i === lines.length - 1 ? "#fde68a" : "#d4d4d8", line)),
+      parts.push(text(x, activityTop + i * 19, 15, i === lines.length - 1 ? "#fde68a" : "#d4d4d8", line)),
     );
   } else if (agent.activity) {
-    wrapText(agent.activity, 16, maxW, titleLines.length > 1 ? 1 : 2).forEach((line, i) =>
-      parts.push(text(x, activityTop + i * 20, 16, "#d4d4d8", line)),
+    wrapText(agent.activity, 15, maxW, titleLines.length > 1 ? 1 : 2).forEach((line, i) =>
+      parts.push(text(x, activityTop + i * 19, 15, "#d4d4d8", line)),
     );
   }
   const meta = [kindLabel(agent.kind), agent.label, m.elapsedMs === null ? null : strings.elapsed(m.elapsedMs)]
     .filter(Boolean)
     .join(" · ");
-  parts.push(text(x, H - 48, 15, "#a1a1aa", fitText(meta, 15, maxW)));
-  parts.push(footer);
+  parts.push(text(x, H - 46, 14, "#a1a1aa", fitText(meta, 14, maxW)));
+  parts.push(footerSvg(m.notice ?? null, countsText, tile + 6, W - tile - 6));
   return svg(parts.join(""), W, H);
+}
+
+/** Bottom line of the LCD from `x`, `w` wide: the agent summary, or a short notice banner. */
+function footerSvg(notice: { readonly text: string; readonly ok: boolean } | null, counts: string, x: number, w: number): string {
+  const H = LCD_HEIGHT;
+  if (notice) {
+    return (
+      `<rect x="${x}" y="${H - 32}" width="${w}" height="32" rx="10" fill="${notice.ok ? "#15803d" : "#b45309"}"/>` +
+      text(x + 10, H - 10, 15, "#ffffff", fitText(notice.text, 15, w - 20), { bold: true })
+    );
+  }
+  return text(x + 8, H - 14, 14, "#71717a", fitText(counts, 14, w - 16));
 }

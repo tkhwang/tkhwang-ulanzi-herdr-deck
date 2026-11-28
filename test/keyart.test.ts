@@ -127,3 +127,12 @@ describe("labelSvg", () => {
     expect(svg).toContain(">waiting</text>");
   });
 });
+
+describe("lcdSvg kind badge", () => {
+  it("shows the same kind badge as the keys", () => {
+    const counts = { blocked: 0, working: 1, total: 1 };
+    const svg = lcdSvg({ focused: { agent: agent("t1", { focused: true, kind: "codex" }), number: 1 }, counts, elapsedMs: null, lang: "en" });
+    expect(svg).toContain('fill="#0a0a0a" stroke="#ffffff"');
+    expect(svg).toContain(">X</text>");
+  });
+});
