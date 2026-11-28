@@ -1,21 +1,25 @@
 // Data-source boundary. The deck and core logic only see these types, so a second
 // source (e.g. workbranch runtime) can be added without touching them.
 
-export type AgentStatus = "idle" | "working" | "blocked" | "done" | "unknown";
+export type AgentStatus = "idle" | "working" | "blocked" | "done" | "error" | "unknown";
 
 export interface Agent {
-  /** Stable handle used for focus / send_keys. For herdr this is the pane id. */
+  /** Stable handle used for focus / send_keys. For herdr (hc) this is the terminal address, e.g. "t13". */
   readonly id: string;
-  /** Changes when the pane's terminal is replaced; part of the stale-press check. */
+  /** Identity of the running terminal; part of the stale-press check. */
   readonly terminalId: string;
-  /** Agent kind as detected by the source, e.g. "claude", "codex". null when undetected. */
+  /** Agent kind as reported by the source, e.g. "claude-code", "codex". null when unknown. */
   readonly kind: string | null;
   readonly status: AgentStatus;
-  /** Bumps on every status transition; part of the stale-press check. */
+  /** Changes on every status report (hc: status_ms); part of the stale-press check. 0 when unknown. */
   readonly stateChangeSeq: number;
   readonly focused: boolean;
-  /** Human label: explicit name, else title. */
+  /** Human label: terminal name, else its space name. */
   readonly label: string | null;
+  /** Session title the agent reports (e.g. Claude Code's conversation summary). Filled by get(). */
+  readonly title?: string | null;
+  /** What the agent says it is doing right now. Filled by get(). */
+  readonly activity?: string | null;
   readonly cwd: string | null;
   readonly workspaceId: string;
   readonly tabId: string;

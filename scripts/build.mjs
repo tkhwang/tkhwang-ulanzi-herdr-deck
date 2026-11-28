@@ -29,6 +29,12 @@ await build({
   logLevel: "info",
 });
 
+// resvg's wasm is loaded at runtime from next to the bundle (src/deck/raster.ts).
+fs.copyFileSync(
+  path.join(ROOT, "node_modules/@resvg/resvg-wasm/index_bg.wasm"),
+  path.join(PLUGIN_DIR, "plugin/resvg.wasm"),
+);
+
 const licenses = path.join(PLUGIN_DIR, "licenses");
 fs.rmSync(licenses, { recursive: true, force: true });
 const notices = [
@@ -39,3 +45,13 @@ for (const [name, dir, files] of notices) {
   fs.mkdirSync(path.join(licenses, name), { recursive: true });
   for (const f of files) fs.copyFileSync(path.join(dir, f), path.join(licenses, name, f));
 }
+// The npm package of @resvg/resvg-wasm ships no LICENSE file; record its terms and source.
+const resvgPkg = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules/@resvg/resvg-wasm/package.json"), "utf8"));
+fs.mkdirSync(path.join(licenses, "resvg-wasm"), { recursive: true });
+fs.writeFileSync(
+  path.join(licenses, "resvg-wasm", "NOTICE"),
+  `@resvg/resvg-wasm ${resvgPkg.version} (plugin/resvg.wasm and parts of plugin/app.js)\n` +
+    `License: ${resvgPkg.license} (https://mozilla.org/MPL/2.0/)\n` +
+    `Source: https://github.com/yisibl/resvg-js\n` +
+    `Unmodified; the source code is available at the address above.\n`,
+);

@@ -13,6 +13,7 @@
     "check": "pnpm typecheck && pnpm test && pnpm build"
   },
   "dependencies": {
+    "@resvg/resvg-wasm": "^2.6.2",
     "ws": "^8.18.0"
   },
   "devDependencies": {
