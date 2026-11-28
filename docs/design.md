@@ -125,9 +125,14 @@ Ulanzi Studio ⇄ (WebSocket) ⇄ 플러그인(Node)
 
 ## 배포
 
-- 첫 버전: Studio 플러그인 + 설치 스크립트 + D200 프리셋 프로필.
-  - 설치 스크립트는 플러그인을 `~/Library/Application Support/Ulanzi/UlanziDeck/Plugins/` 에 복사한다.
-  - 프리셋 프로필을 가져오면 키 13개가 한 번에 배치된다.
+- 첫 버전: Studio 플러그인 + 설치·제거 스크립트. 프리셋 프로필 대신 설치 스크립트가 사용자 프로필에 폴더를 만든다.
+  - 설치 스크립트는 플러그인을 `~/Library/Application Support/Ulanzi/UlanziDeck/Plugins/` 에 복사한 뒤 `layout.mjs setup` 을 부른다.
+  - setup: 첫 페이지에서 덱을 열 키를 물어, 그 키를 Herdr 그림의 하위 페이지(`page.folder`) 키로 바꾸고, 폴더 페이지에 키 13개와 `SmallViewMode: 2` 를 한 번에 쓴다.
+  - Studio 가 실행 중이면 메모리의 프로필로 파일을 다시 쓰므로, 쓰기는 Studio 를 종료한 뒤에만 한다 (`pgrep -x UlanziDeck`, 종료·재시작은 사용자 확인 후).
+  - 쓰기 전에 프로필을 `Ulanzi/herdrdeck-backups/<시각>/` 에 통째로 백업하고, 바꾼 키의 원래 액션을 `herdrdeck-backups/restore.json` 에, 그 키의 그림과 (폴더라면) 그 아래 모든 페이지의 사본을 `herdrdeck-backups/restore/<덱 페이지 id>/` 에 저장한다. 키가 바뀐 뒤 Studio 가 아무도 가리키지 않는 페이지·그림을 정리할 수 있어서다.
+  - 제거 스크립트는 플러그인을 지운 뒤 `layout.mjs remove` 로 폴더 페이지를 지우고, 첫 화면 키를 기록대로 되돌리며, 없어진 페이지·그림은 사본에서 되살린다. 기록이 없는 덱(손으로 만든 것)은 지우기 전에 키가 빈 채로 남는다고 알린다.
+  - 손으로 만든 덱도 `recordOriginal` 로 예전 백업의 키를 원본으로 등록할 수 있다. 덱이 원래 폴더의 페이지 id 를 다시 쓴 경우에도, 덱 페이지를 지운 뒤 사본을 되살리므로 원래 폴더로 돌아간다.
+  - 이미 Herdr Deck 폴더가 있으면 setup 은 쓰지 않고 점검(`layout.mjs check`)만 한다.
 - agent 용 스킬(`SKILL.md`: 설치·프로필 적용·진단)은 실장치 동작을 확인한 뒤 다음 단계에서 만든다.
 
 ## 식별자와 저장소 구조
@@ -149,10 +154,10 @@ tkhwang-ulanzi-herdr-deck/
 │  ├─ manifest.json
 │  ├─ resources/        (아이콘)
 │  └─ plugin/app.js     ← 빌드 결과물 (gitignore)
-├─ profiles/Herdr-D200.ulanziDeckProfile
-├─ scripts/install.sh   (빌드 → Plugins/ 에 복사 → 배치 점검)
-├─ scripts/uninstall.sh (Plugins/ 에서 제거, --purge 는 로그·설정도)
-├─ scripts/check-layout.mjs (프로필을 읽기만 하는 배치 점검·첫 배치 안내)
+├─ scripts/install.sh   (빌드 → Plugins/ 에 복사 → layout.mjs setup)
+├─ scripts/uninstall.sh (Plugins/ 에서 제거 → layout.mjs remove, --purge 는 로그·설정도)
+├─ scripts/layout.mjs, layout-lib.mjs (Herdr Deck 폴더 check · setup · remove)
+├─ assets/layout/Herdr.png (첫 화면 폴더 키 그림)
 ├─ package.json, tsconfig.json
 └─ docs/design.md
 ```
@@ -165,7 +170,8 @@ tkhwang-ulanzi-herdr-deck/
 
 - Ulanzi Studio 3.4.16. 내장 Node v20.18.0 → esbuild target `node20.18`.
 - D200 레이아웃은 Studio 의 `Config/device_type_source.json` 과 같다: 5열 × 3행, `3_2` 가 2×1 큰 칸.
-- 활성 프로필은 `Config/setting_source.json` 의 `CurrentProfile` (이름) 이다.
+- 장치가 보여 주는 프로필은 `Config/setting_source.json` 의 `Devices[].CurrentProfile` (이름) 이다. 같은 항목의 `CurrentDevice` 가 프로필 `manifest.json` 의 `Device.UUID` 와 같다. 최상위 `CurrentProfile` 은 비어 있을 수 있다.
+  - setup 은 프로필을 먼저 묻고 (기본값: 이 프로필, 없으면 "Default Profile", Enter 로 선택), 그 프로필의 첫 페이지에서 키를 묻는다. D200 프로필이 하나면 묻지 않는다. 터미널이 없으면 이 프로필만 쓴다.
 - 프로필: `ProfilesV2/<uuid>.ulanziProfile/manifest.json`, 페이지는 `Profiles/<pageUuid>/manifest.json` 의 `Controllers[].Actions["col_row"]`.
   - 기본 프로필의 `3_2` 는 내장 `com.ulanzi.ulanzideck.smallwindow.window` 다.
 - Studio 는 플러그인을 `node plugin/app.js 127.0.0.1 3906 <언어> <Studio 버전>` 으로 띄운다.
@@ -231,7 +237,10 @@ tkhwang-ulanzi-herdr-deck/
 - 2026-11-28 · 종류 표시 → 오른쪽 위 종류 배지(색 + 이니셜), 바탕색은 상태 유지 · 상태가 더 중요, 종류는 작게 구분
 - 2026-11-28 · 상태 글자 → 여유 · 진행 중 · 응답 필요 · 완료 · 오류, 공용 키 "다음 응답" · "대기" 가 blocked 와 헷갈림
 - 2026-11-28 · 승인 방식 → 화면의 번호 메뉴에서 그냥 "Yes" 번호를 누르고, 같은 질문이 남아 있을 때만 Enter · blocked 만으로는 어떤 선택지가 강조됐는지 알 수 없음, 새 질문에 잘못 답하지 않기
+- 2026-11-28 · 키 배치 방식 → 프리셋 프로필 대신 install 이 키를 물어 사용자 프로필에 폴더와 Herdr 그림 키를 만들고, uninstall 이 그 키를 원래대로 되돌림 · 사용자 요청, 기존 첫 화면을 유지하면서 수동 배치·`SmallViewMode` 수정을 없앰
+- 2026-11-28 · 프로필 쓰기 안전장치 → Studio 종료 상태에서만 쓰기, 쓰기 전 프로필 통째 백업, 원래 키 기록 · 프로필 형식은 비공개(3.4.16 기준), 실행 중 Studio 가 덮어씀
 ## 후속 확인
 
+- install 이 새로 만든 폴더 페이지와 Herdr 그림 키를 실제 Studio 가 그대로 읽고 보여 주는지, 폴더에 들어갈 때 문제가 없는지 실장치에서 확인한다.
 - `herdr-app ls` 의 space → tab → terminal 순서가 창의 agent 목록(`agent.next`) 순서와 같은지 실제 창에서 확인한다.
 - 실제 D200 에서 Claude Code 승인 화면에 승인(번호 [+ Enter]) / 거부(Esc) 가 의도대로 동작하는지 확인한다. 번호만으로 제출되는지도 로그로 확인한다.

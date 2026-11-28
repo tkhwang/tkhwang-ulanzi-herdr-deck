@@ -6,6 +6,24 @@
 
 **herdr deck** 은 herdr 데스크톱 앱에서 돌아가는 coding agent 를 Ulanzi D200 키에 하나씩 보여 주는 Ulanzi Studio 플러그인입니다. 어떤 agent 가 진행 중인지, 끝났는지, 응답을 기다리는지 한눈에 보고, 창을 옮기지 않고 권한 확인 창에 답할 수 있습니다.
 
+## TL;DR
+
+```sh
+pnpm install
+./scripts/install.sh     # 빌드, 설치, 그리고 폴더(하위 페이지)에 덱 배치
+```
+
+`install.sh` 는 Herdr 폴더를 둘 자리를 두 가지만 묻습니다.
+
+- **프로필**: 어느 D200 페이지 묶음에 둘지. Enter 를 누르면 지금 D200 이 보여 주는 프로필을 씁니다.
+- **버튼**: 그 프로필 첫 화면의 어느 키로 폴더를 열지. 키에 표시된 번호(1–13)를 입력합니다. 이미 쓰는 키는 확인한 뒤에만 바꾸고, 원래 설정을 기억해 둡니다.
+
+```sh
+./scripts/uninstall.sh   # 지우고, 그 키를 원래대로 되돌림
+```
+
+둘 다 필요하면 Ulanzi Studio 를 종료했다가 다시 열고, 바꾸기 전에 프로필을 백업합니다. 자세한 내용: [설치](#설치), [제거](#제거).
+
 <p align="center">
   <img src="./assets/readme/deck.ko.png" width="760" alt="D200 Herdr Deck 화면: 뒤로 키, 상태색과 번호·종류 배지가 있는 agent 키 7개, 승인·거부·다음 응답 키, focus 된 agent 의 질문을 보여 주는 넓은 LCD">
 </p>
@@ -41,32 +59,37 @@ Ulanzi Studio ──▶ D200 키와 LCD
 
 ```sh
 pnpm install
-./scripts/install.sh   # 빌드한 뒤 플러그인을 Ulanzi Studio 의 Plugins 폴더에 복사
+./scripts/install.sh
 ```
 
-그다음 Ulanzi Studio 를 완전히 종료하고 다시 여세요. 창만 닫으면 Studio 는 계속 실행됩니다. Studio 액션 목록에 **Herdr Deck** 이 나타납니다.
+`install.sh` 는 플러그인을 빌드해 Ulanzi Studio 의 Plugins 폴더에 복사한 뒤, Herdr Deck 키 배치까지 해 줍니다.
 
-**키 배치.** Herdr Deck 은 폴더 안에 둡니다. 첫 화면의 키는 그대로 두고, 덱을 여는 키 하나만 더합니다.
+1. 덱을 넣을 프로필(Studio 의 D200 페이지 묶음)을 묻습니다. Enter 를 누르면 지금 D200 이 보여 주는 프로필, 알 수 없으면 "Default Profile" 을 씁니다. 그다음 그 프로필의 첫 페이지를 키마다 무엇이 있는지와 함께 보여 주고, 덱을 열 키를 묻습니다. 키 번호(1–13)나 `2_2` 같은 `col_row` 를 입력합니다.
+2. 그 키가 Herdr 그림과 제목이 붙은 폴더 키("하위 페이지")가 됩니다. 이미 쓰는 키라면 바꾸기 전에 묻고, 원래 있던 것을 기억해 둡니다.
+3. 폴더 안에 LCD 설정까지 모든 키를 배치합니다.
 
-1. **덱을 여는 키 만들기.** D200 첫 페이지의 빈 키에 Studio 의 폴더 액션(액션 목록의 "Pages" 묶음)을 끌어다 놓습니다. 쓰지 않는 폴더를 바꿔 써도 됩니다. "Herdr" 같은 제목을 붙이면 찾기 쉽습니다.
-2. **폴더 열기.** Studio 에서 그 키를 두 번 누릅니다. 왼쪽 위에 Studio 의 뒤로 가기 키가 생기는데, 첫 페이지로 돌아가는 키이니 그대로 둡니다.
-3. **폴더 채우기.** 아래처럼 채웁니다.
+   ```text
+   [뒤로 ][슬롯 ][슬롯 ][슬롯 ][슬롯 ]
+   [슬롯 ][슬롯 ][슬롯 ][슬롯 ][슬롯 ]
+   [승인 ][거부 ][다음 ][ Prompt Display ]
+   ```
 
-| 키 | 액션 |
-| --- | --- |
-| 뒤로 가기 키 다음의 윗줄, 그리고 가운데 줄 전체 | **Agent Slot** (9개, 읽는 순서대로 번호가 매겨짐) |
-| 아랫줄 왼쪽부터 | **Approve**, **Deny**, **Next Waiting** |
-| 넓은 LCD (오른쪽 아래) | **Prompt Display** |
+   **Agent Slot** 9개는 읽는 순서대로 번호가 매겨지고, **다음** 은 Next Waiting 입니다. 넓은 LCD 는 **Prompt Display** 이며, Studio 시계가 겹치지 않도록 `"SmallViewMode": 2` 가 들어갑니다.
 
-폴더를 여는 키의 위치는 자유입니다. `install.sh` 는 플러그인만 설치하고, 프로필이나 키 배치는 바꾸지 않습니다. 빈 키에 새 폴더를 만들어도 되고, 쓰지 않는 폴더를 바꿔 써도 됩니다. 예를 들어 Studio 기본 D200 프로필의 `2_2` 키는 웹사이트 바로가기를 모아 둔 "AI Solutions" 폴더입니다. 이 폴더를 비우고 Herdr Deck 으로 채우면, 첫 화면의 다른 키는 그대로 둔 채 쓸 수 있습니다.
+Studio 는 메모리의 프로필로 파일을 다시 쓰므로, 배치는 Studio 가 꺼져 있을 때만 씁니다. `install.sh` 가 Studio 종료를 제안하고, 프로필을 `~/Library/Application Support/Ulanzi/herdrdeck-backups/` 에 백업한 뒤 폴더를 쓰고, Studio 를 다시 엽니다. 다른 키는 바뀌지 않습니다.
 
-LCD 에 그림이 제대로 나오려면 `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/` 아래 그 폴더 페이지의 `manifest.json` 에서 Prompt Display 액션에 `"ActionParam": {"SmallViewMode": 2}` 가 있어야 합니다. 없으면 Studio 시계가 그 위에 겹칩니다. 프로필 파일을 직접 고칠 때는 Studio 를 종료하고 `UlanziDeck` 폴더를 먼저 백업하세요.
-
-**배치 점검.** `install.sh` 는 마지막에 프로필을 읽기만 하는 점검을 합니다. Herdr Deck 키가 아직 없으면 위의 배치 순서를 안내하고, 폴더가 있으면 그 폴더 페이지의 `manifest.json` 경로와 그 폴더를 여는 첫 화면 키를 보여 주고, 남은 문제를 알려 줍니다. 폴더를 여는 키가 없는 경우, 덱 키를 폴더가 아닌 페이지에 바로 놓은 경우, 뒤로 가기 키가 없는 경우, 빠지거나 자리가 틀린 키, LCD 에 `SmallViewMode` 가 없는 경우입니다. 키를 배치한 뒤 따로 돌릴 수도 있습니다 (프로필이 저장되도록 Studio 를 먼저 종료하세요).
+플러그인을 업데이트하려고 `install.sh` 를 다시 실행하면, 이미 있는 Herdr Deck 폴더는 그대로 두고 점검만 합니다. 그 밖의 옵션:
 
 ```sh
-node scripts/check-layout.mjs
+./scripts/install.sh --key 2_2 --profile "Default Profile" --yes   # 묻지 않고 진행
+./scripts/install.sh --no-layout                                   # 플러그인만 설치
+node scripts/layout.mjs setup                                      # 나중에 배치
+node scripts/layout.mjs check                                      # 폴더를 읽기만 하는 점검
 ```
+
+`check` 는 폴더 페이지의 `manifest.json` 경로와 그 폴더를 여는 첫 화면 키를 보여 주고, 문제가 있으면 알려 줍니다. 폴더를 여는 키가 없는 경우, 덱 키를 폴더가 아닌 페이지에 바로 놓은 경우, 뒤로 가기 키가 없는 경우, 빠지거나 자리가 틀린 키, LCD 에 `SmallViewMode` 가 없는 경우입니다.
+
+손으로 배치하려면 첫 화면 키에 Studio 의 **하위 페이지** 액션("페이지" 묶음)을 놓고 열어서, 왼쪽 위 뒤로 가기 키는 그대로 둔 채 위처럼 채웁니다. 그다음 Studio 를 종료한 상태에서 `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/` 아래 그 폴더 페이지의 `manifest.json` 에서 Prompt Display 액션에 `"ActionParam": {"SmallViewMode": 2}` 를 넣습니다.
 
 ## 설정
 
@@ -93,14 +116,13 @@ node scripts/check-layout.mjs
 
 ## 제거
 
-Ulanzi Studio 를 종료한 뒤 실행합니다.
-
 ```sh
-./scripts/uninstall.sh           # Studio 의 Plugins 폴더에서 플러그인을 지움
-./scripts/uninstall.sh --purge   # ~/Library/Logs/herdrdeck 과 ~/.config/herdrdeck 도 지움
+./scripts/uninstall.sh                 # 플러그인과 Herdr Deck 폴더를 지우고, 키를 원래대로 되돌림
+./scripts/uninstall.sh --purge         # ~/Library/Logs/herdrdeck 과 ~/.config/herdrdeck 도 지움
+./scripts/uninstall.sh --keep-layout   # 플러그인만 지우고 프로필은 그대로 둠
 ```
 
-프로필은 바뀌지 않습니다. Herdr Deck 액션이 있던 키는 그 자리에 남으니, Studio 에서 지우거나 다른 용도로 쓰세요.
+덱을 열던 첫 화면 키는 `install.sh` 가 바꾸기 전의 상태로 돌아갑니다. `install.sh` 는 그 키와 그림, 폴더 키라면 그 아래 페이지까지 `~/Library/Application Support/Ulanzi/herdrdeck-backups/restore/` 에 저장해 두므로, 그사이 Studio 가 정리해 버렸더라도 되살아납니다. 원래 비어 있던 키나 손으로 배치한 덱은 빈 키로 남습니다. 설치 때와 같이 먼저 묻고, Studio 가 꺼져 있어야 하며 (종료와 재시작을 제안합니다), 바꾸기 전에 프로필을 백업합니다.
 
 ## 제한
 

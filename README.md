@@ -6,6 +6,24 @@
 
 **herdr deck** is an Ulanzi Studio plugin that puts every coding agent running in the herdr desktop app on its own Ulanzi D200 key. You see at a glance which agent is working, which one is done, and which one is waiting for you, and you can answer a permission prompt without switching windows.
 
+## TL;DR
+
+```sh
+pnpm install
+./scripts/install.sh     # build, install, and lay out the deck in a folder (subpage)
+```
+
+`install.sh` asks two things to place the Herdr folder:
+
+- **Profile**: which set of D200 pages gets it. Enter keeps the one your D200 shows now.
+- **Key**: which key on that profile's first page opens it. Type the number shown on the key (1–13). A key in use is replaced only after you confirm, and remembered.
+
+```sh
+./scripts/uninstall.sh   # remove it and put that key back as it was
+```
+
+Both quit and reopen Ulanzi Studio when needed and back your profile up first. Details: [Install](#install), [Uninstall](#uninstall).
+
 <p align="center">
   <img src="./assets/readme/deck.en.png" width="760" alt="A D200 Herdr Deck page: a back key, seven agent keys colored by status with number and kind badges, Approve, Deny and Next waiting keys, and the wide LCD showing the focused agent's pending question">
 </p>
@@ -41,32 +59,37 @@ Requirements: macOS, an Ulanzi D200, [Ulanzi Studio](https://www.ulanzi.com) (te
 
 ```sh
 pnpm install
-./scripts/install.sh   # builds and copies the plugin into Ulanzi Studio's Plugins folder
+./scripts/install.sh
 ```
 
-Then fully quit Ulanzi Studio (closing the window leaves it running) and open it again. The **Herdr Deck** actions appear in Studio's action list.
+`install.sh` builds the plugin, copies it into Ulanzi Studio's Plugins folder, and then lays out the Herdr Deck for you:
 
-**Lay out the keys.** The Herdr Deck lives in a folder, so your first page keeps its keys and gains one key that opens the deck:
+1. It asks which profile (set of D200 pages in Studio) gets the deck; Enter keeps the one the D200 shows now, or "Default Profile". Then it shows that profile's first page with what each key holds and asks which key opens the deck: type its number (1–13) or `col_row` such as `2_2`.
+2. That key becomes a folder key ("Subpage") with the Herdr picture and title. If the key was in use, it asks before replacing it and remembers what was there.
+3. Inside the folder it lays out every key, including the LCD setting:
 
-1. **Make the key that opens the deck.** On the first D200 page, drag Studio's folder action (the "Pages" group of the action list) onto a free key, or reuse a folder you do not need. A title such as "Herdr" makes it easy to spot.
-2. **Open the folder** (double-click the key in Studio). Studio puts its back key at the top left; leave it there, it takes you back to the first page.
-3. **Fill the folder** as below.
+   ```text
+   [Back ][Slot ][Slot ][Slot ][Slot ]
+   [Slot ][Slot ][Slot ][Slot ][Slot ]
+   [Appr ][Deny ][Next ][ Prompt Display ]
+   ```
 
-| Keys | Action |
-| --- | --- |
-| Top row after the back key, then the whole middle row | **Agent Slot** (9 keys, numbered in reading order) |
-| Bottom row, left to right | **Approve**, **Deny**, **Next Waiting** |
-| Wide LCD (bottom right) | **Prompt Display** |
+   The nine **Agent Slot** keys are numbered in reading order, **Next** is Next Waiting, and the wide LCD is **Prompt Display** with `"SmallViewMode": 2` so Studio's clock does not cover it.
 
-Which key opens the folder is up to you; `install.sh` only installs the plugin and never changes your profiles or keys. You can add the folder on a free key, or reuse a folder you do not need. For example, the `2_2` key of Studio's default D200 profile is an "AI Solutions" folder of website shortcuts, which can be emptied and refilled as the Herdr Deck while the rest of the first page stays as it is.
+Studio rewrites its profile from memory, so the layout is written only while Studio is closed: `install.sh` offers to quit it, backs the profile up to `~/Library/Application Support/Ulanzi/herdrdeck-backups/`, writes the folder, and opens Studio again. Your other keys are not changed.
 
-The LCD needs `"ActionParam": {"SmallViewMode": 2}` on the Prompt Display action in the folder page's `manifest.json` under `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/`; otherwise Studio draws its clock over it. Quit Studio and back up the `UlanziDeck` folder before editing profile files by hand.
-
-**Check the layout.** `install.sh` ends with a read-only check of your profiles. With no Herdr Deck keys yet it prints the steps above; once the folder exists it names the folder page's `manifest.json` and the first-page key that opens it, and lists what is still wrong: no key opening the folder, the deck keys placed on a page instead of in a folder, a missing back key, a key that is missing or in the wrong spot, or an LCD that still lacks `SmallViewMode`. Run it on its own after laying out the keys (quit Studio first so the profile is saved):
+Running `install.sh` again (to update the plugin) leaves an existing Herdr Deck folder as it is and only checks it. Other options:
 
 ```sh
-node scripts/check-layout.mjs
+./scripts/install.sh --key 2_2 --profile "Default Profile" --yes   # no questions
+./scripts/install.sh --no-layout                                   # plugin only
+node scripts/layout.mjs setup                                      # lay out later
+node scripts/layout.mjs check                                      # read-only check of the folder
 ```
+
+`check` names the folder page's `manifest.json` and the first-page key that opens it, and lists anything that is off: no key opening the folder, deck keys placed on a page instead of in a folder, a missing back key, a key missing or in the wrong spot, or an LCD without `SmallViewMode`.
+
+To lay out the keys by hand instead, drag Studio's **Subpage** action (Pages group) onto a first-page key, open it, leave the back key at the top left, fill it as above, and add `"ActionParam": {"SmallViewMode": 2}` to the Prompt Display action in the folder page's `manifest.json` under `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/` while Studio is closed.
 
 ## Configure
 
@@ -93,14 +116,13 @@ The plugin logs to `~/Library/Logs/herdrdeck/plugin.log`.
 
 ## Uninstall
 
-Quit Ulanzi Studio, then:
-
 ```sh
-./scripts/uninstall.sh           # removes the plugin from Studio's Plugins folder
-./scripts/uninstall.sh --purge   # also removes ~/Library/Logs/herdrdeck and ~/.config/herdrdeck
+./scripts/uninstall.sh            # removes the plugin and the Herdr Deck folder, and puts the key back
+./scripts/uninstall.sh --purge    # also removes ~/Library/Logs/herdrdeck and ~/.config/herdrdeck
+./scripts/uninstall.sh --keep-layout   # removes the plugin only and leaves the profile alone
 ```
 
-Your profiles are not changed. Keys that held Herdr Deck actions stay where they were; clear or reuse them in Studio.
+The first-page key that opened the deck goes back to what it was before `install.sh` replaced it. `install.sh` saves that key, its picture and, for a folder key, every page under it to `~/Library/Application Support/Ulanzi/herdrdeck-backups/restore/`, so they come back even if Studio dropped them in the meantime. A key that was empty, or a deck you laid out by hand, leaves an empty key. Like install, it asks first, needs Studio closed (it offers to quit and reopen it), and backs the profile up first.
 
 ## Limits
 
