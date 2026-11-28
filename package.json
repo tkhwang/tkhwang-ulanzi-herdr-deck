@@ -1,0 +1,25 @@
+{
+  "name": "herdrdeck",
+  "version": "0.1.0",
+  "description": "Show herdr agent status on Ulanzi D200 keys and answer prompts from the deck",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "pnpm typecheck && pnpm test && pnpm build"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/ws": "^8.5.12",
+    "esbuild": "^0.25.10",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

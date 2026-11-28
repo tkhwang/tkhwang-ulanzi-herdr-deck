@@ -1,0 +1,100 @@
+{
+  "UUID": "app.tkbetter.herdrdeck.ulanzi",
+  "Name": "Herdr Deck",
+  "Description": "Show herdr agent status on Ulanzi D200 keys and answer prompts from the deck.",
+  "Author": "tkhwang",
+  "Version": "0.1.0",
+  "Icon": "resources/plugin.png",
+  "Category": "Herdr Deck",
+  "CategoryIcon": "resources/plugin.png",
+  "CodePath": "plugin/app.js",
+  "Type": "JavaScript",
+  "PrivateAPI": false,
+  "SupportedInMultiActions": false,
+  "Actions": [
+    {
+      "Name": "Agent Slot",
+      "UUID": "app.tkbetter.herdrdeck.ulanzi.slot",
+      "Icon": "resources/slot.png",
+      "States": [
+        {
+          "Image": "resources/slot.png"
+        }
+      ],
+      "Tooltip": "Shows one herdr agent (filled in herdr order). Press to focus it.",
+      "SupportedInMultiActions": false,
+      "Controllers": [
+        "Keypad"
+      ]
+    },
+    {
+      "Name": "Approve",
+      "UUID": "app.tkbetter.herdrdeck.ulanzi.approve",
+      "Icon": "resources/approve.png",
+      "States": [
+        {
+          "Image": "resources/approve.png"
+        }
+      ],
+      "Tooltip": "Approve the focused agent's pending prompt.",
+      "SupportedInMultiActions": false,
+      "Controllers": [
+        "Keypad"
+      ]
+    },
+    {
+      "Name": "Deny",
+      "UUID": "app.tkbetter.herdrdeck.ulanzi.deny",
+      "Icon": "resources/deny.png",
+      "States": [
+        {
+          "Image": "resources/deny.png"
+        }
+      ],
+      "Tooltip": "Deny the focused agent's pending prompt.",
+      "SupportedInMultiActions": false,
+      "Controllers": [
+        "Keypad"
+      ]
+    },
+    {
+      "Name": "Next Waiting",
+      "UUID": "app.tkbetter.herdrdeck.ulanzi.nextblocked",
+      "Icon": "resources/nextblocked.png",
+      "States": [
+        {
+          "Image": "resources/nextblocked.png"
+        }
+      ],
+      "Tooltip": "Focus the next agent waiting for input.",
+      "SupportedInMultiActions": false,
+      "Controllers": [
+        "Keypad"
+      ]
+    },
+    {
+      "Name": "Prompt Display",
+      "UUID": "app.tkbetter.herdrdeck.ulanzi.lcd",
+      "Icon": "resources/lcd.png",
+      "States": [
+        {
+          "Image": "resources/lcd.png"
+        }
+      ],
+      "Tooltip": "Wide LCD: shows the focused agent's prompt.",
+      "SupportedInMultiActions": false,
+      "Controllers": [
+        "Keypad"
+      ]
+    }
+  ],
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "10.15"
+    }
+  ],
+  "Software": {
+    "MinVersion": "3.0.11"
+  }
+}
