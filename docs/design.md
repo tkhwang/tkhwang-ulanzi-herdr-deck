@@ -1,6 +1,6 @@
 # tkhwang-ulanzi-herdr-deck 설계
 
-herdr 가 실행 중인 coding agent 의 상태를 Ulanzi D200 키에 표시하고, 응답이 필요하면 키로 응답한다.
+herdr 데스크톱 앱(herdr-app + herdr-core `hc`)이 실행 중인 coding agent 의 상태를 Ulanzi D200 키에 표시하고, 응답이 필요하면 키로 응답한다.
 
 ## 목표
 
@@ -40,8 +40,12 @@ herdr 가 실행 중인 coding agent 의 상태를 Ulanzi D200 키에 표시하�
 
 ### agent 키 (폴더 안 0–1행, 9개)
 
-- 표시: 상태색, 번호, agent 종류, 폴더 이름. blocked 는 깜빡인다.
-  - idle 회색, working 파랑, blocked 주황 깜빡임, done 초록, unknown 어둡게.
+- 표시: 상태색, 번호, agent 종류 배지, 상태 글자, 폴더 이름. blocked 는 깜빡인다.
+  - 종류 배지: 오른쪽 위 원에 종류색과 이니셜, 흰 테두리. Claude `C` 주황갈색, Codex `X` 검정, Grok `G` 보라, 그 밖은 회색에 첫 글자.
+    - herdr 가 알려 주는 종류 이름(`claude-code` 등)에 claude / codex / grok 이 들어 있는지로 판단한다.
+  - 상태 글자: 여유(idle) · 진행 중(working) · 응답 필요(blocked) · 완료(done) · 오류(error). 영어는 Idle · Working · Needs input · Done · Error.
+    - "대기" 는 쓰지 않는다. 응답을 기다리는 blocked 와 헷갈리기 때문이다. 공용 키 이름도 "다음 응답" 으로 쓴다.
+  - 바탕색: idle 회색, working 파랑, blocked 주황 깜빡임, done 초록, error 빨강, unknown 어둡게.
   - focused agent(승인/거부 대상)는 다른 키와 한눈에 구분되게 그린다.
     - 키 가장자리에 굵은 흰색 테두리를 두르고, 번호 배지를 반전색으로 그린다.
     - 상태색은 그대로 유지한다. 테두리는 "대상", 바탕색은 "상태" 로 의미를 나눈다.
@@ -52,27 +56,37 @@ herdr 가 실행 중인 coding agent 의 상태를 Ulanzi D200 키에 표시하�
 
 ### 공용 키 (2행)
 
-- 대상 agent: herdr 에서 지금 focus 된 agent (`AgentInfo.focused`). 플러그인이 따로 선택을 기억하지 않는다.
+- 대상 agent: herdr 창이 지금 보여 주는 agent (`herdr-app status` 의 `agent`). 플러그인이 따로 선택을 기억하지 않는다.
   - 터미널에서 focus 를 옮겨도 그 agent 가 대상이 된다.
   - 대상 agent 의 키는 굵은 흰색 테두리로 표시한다 (agent 키 항목 참고).
   - 대상이 blocked 가 아니면 보내지 않고 LCD 에 "응답 대기 아님" 을 잠깐 표시한다.
 - 승인: 대상 agent 가 blocked 일 때 agent 종류별 승인 키 조합을 보낸다.
 - 거부: 대상 agent 가 blocked 일 때 거부 키 조합을 보낸다.
 - 다음대기: blocked agent 로 차례로 focus 를 옮긴다.
-- 넓은 LCD: 대상 agent 의 이름과 질문 내용(`agent.read`)을 몇 줄 표시한다.
+- 넓은 LCD (Prompt Display, 458×196): focus 된 agent(승인/거부 대상)의 세부 정보를 표시한다.
+  - 왼쪽: 상태색 칸에 키 번호와 상태 (다른 페이지에 있으면 번호 대신 `·`). blocked 이면 키와 함께 깜빡인다.
+  - 오른쪽: 세션 제목(`hc get` 의 `title`, 없으면 space 이름), 지금 하는 일(`status.msg`), 종류 · 폴더 · 상태 유지 시간(`status_ms` 기준).
+  - 아래: 전체 요약 (응답 필요 · 작업 중 · 전체 수).
+  - focus 된 agent 가 없으면 "선택된 agent 없음" 과 요약만 표시한다.
+  - 4단계에서 blocked 일 때 질문 화면(`hc read`)을 더한다.
+  - 프로필의 `3_2` 액션에 `"ActionParam": {"SmallViewMode": 2}` 가 있어야 플러그인 그림만 보인다.
+    - 값이 없거나 `1` 이면 Studio 시계 위젯이 그림 위에 겹친다 (실장치 확인). 프리셋 프로필에도 반드시 넣는다.
+  - LCD 터치는 플러그인에 오지 않는다 (`run`·`keydown`·`keyup` 모두 없음, Studio 가 가져감). LCD 에는 누름 동작을 두지 않는다.
 
 ### 응답 키 조합
 
 - Claude Code 를 먼저 지원한다: 승인 `1` + Enter, 거부 Esc.
 - 다른 agent 종류는 설정에서 추가한다. 설정에 없는 종류는 Enter / Esc.
 - 사용자 설정: `~/.config/herdrdeck/config.json`.
+  - `language`: 키 글자 언어 `"ko"` / `"en"`. 없으면 Ulanzi Studio 언어(플러그인 실행 인자, 예: `en-US`)를 따르고, 한국어가 아니면 영어로 쓴다.
+  - `hcPath`, `herdrAppPath`, `fontPath`: 실행 파일·글꼴 경로를 바꿀 때만 쓴다.
   - 파일이 없어도 위 기본값으로 동작한다.
   - 플러그인 폴더 밖에 두므로 재설치해도 남는다.
 
 ### 응답 직전 재확인
 
-- 응답 직전에 `agent.get` 으로 다시 조회한다.
-- `pane_id`, `terminal_id`, `state_change_seq` 가 표시 당시와 같고 아직 blocked 일 때만 보낸다.
+- 응답 직전에 `hc get` 으로 다시 조회한다.
+- terminal 주소와 `status_ms` 가 표시 당시와 같고 아직 blocked 일 때만 보낸다.
 - 다르면 보내지 않고 키를 다시 그린다.
 
 ## 구조
@@ -89,8 +103,19 @@ Ulanzi Studio ⇄ (WebSocket) ⇄ 플러그인(Node)
 - 언어·빌드: TypeScript, pnpm, esbuild 로 `plugin/app.js` 하나로 묶는다.
   - 네이티브 모듈은 쓰지 않는다 (Studio 내장 Node 버전과 ABI 가 맞지 않을 수 있다). 순수 JS 또는 wasm 의존성만 쓴다.
 - Ulanzi 공식 SDK `UlanziTechnology/plugin-common-node` (Apache 2.0) 를 라이선스와 함께 포함한다.
-- herdr: `~/.config/herdr/herdr.sock`. 요청마다 연결 하나 (herdr 가 응답 후 닫는다).
-  - 상태 변화는 `events.subscribe` 로 받고, 3초 주기 `agent.list` 로 보완한다.
+- herdr 연동 대상: herdr 데스크톱 앱 (herdr-app 0.1.18, herdr-core `hc` 0.1.22). 터미널 herdr(0.9.5, `herdr.sock`)는 첫 버전에서 다루지 않는다.
+  - 문서화된 CLI 를 `execFile` 로 호출한다 (호출당 약 7ms). Studio 는 셸 PATH 없이 플러그인을 띄우므로 `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` 에서 찾고, 설정 `hcPath`·`herdrAppPath` 로 바꿀 수 있다.
+  - 순서·focus: `herdr-app ls` (space → tab → terminal, 창의 agent 목록 순서) 와 `herdr-app status` 의 `agent`.
+    - status 가 있는 terminal 만 agent 다. 상태 값은 `idle`·`working`·`done`·`blocked`·`error`.
+    - 창이 닫혀 있으면 `hc ls --json` 으로 대신하고, focus 는 없다.
+  - 응답 직전 재확인: `hc get <t> --json` 의 `state`·`status.state`·`status_ms`.
+  - 동작: focus 는 `herdr-app do agent.focus --terminal <t>`, 키 입력은 `hc keys <t> <keys...>`, 질문 화면은 `hc read <t>`.
+  - 변경 알림: `hc events --json` (처음에 전체 목록, 이후 `{type, terminal, data, seq}`) 을 신호로만 쓰고 목록은 다시 읽는다.
+    - 창의 focus·순서 변화는 hc 이벤트에 없으므로 1초마다 다시 읽는다.
+- 키 그림: SVG 를 만들어 resvg(wasm, MPL-2.0)로 144×144 PNG 로 바꾼다.
+  - 한글 글꼴은 macOS 시스템 글꼴(`AppleGothic.ttf`, 설정 `fontPath`)을 실행 시 읽고, 배포에 넣지 않는다.
+  - 한 장에 약 1.5ms, 플러그인 메모리 약 250MB (AppleSDGothicNeo 는 약 360MB).
+  - 같은 그림은 다시 보내지 않고, 렌더 결과는 LRU 128장 캐시한다.
 
 ## 배포
 
@@ -112,7 +137,7 @@ tkhwang-ulanzi-herdr-deck/
 │  ├─ app.ts            (진입점)
 │  ├─ deck/             (키 배치, 슬롯, PNG 그리기)
 │  ├─ core/             (슬롯↔agent, 응답, 재확인)
-│  ├─ sources/herdr/    (herdr 소켓 어댑터)
+│  ├─ sources/hc/       (herdr 앱 어댑터: herdr-app, hc)
 │  └─ vendor/ulanzi/    (Ulanzi SDK + LICENSE, NOTICE)
 ├─ app.tkbetter.herdrdeck.ulanzi.ulanziPlugin/   ← Studio Plugins/ 에 복사되는 폴더
 │  ├─ manifest.json
@@ -156,7 +181,6 @@ tkhwang-ulanzi-herdr-deck/
 - 키 제목 글자가 플러그인 아이콘 위에 표시되지 않는다. 번호는 이미지에 그린다.
 - `add` 이벤트는 수동으로 끌어다 놓을 때만 온다. 키 배치는 `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2` 에서 읽는다.
 - 한 번 누를 때 이벤트가 두 번 올 수 있다. 200ms 안의 중복은 무시한다.
-- herdr 0.8.2 이상은 blocked agent 에 `agent.prompt` 를 거부한다. 응답은 `send_keys` 로 보낸다.
 
 ## 참고 저장소
 
@@ -190,7 +214,15 @@ tkhwang-ulanzi-herdr-deck/
 - 2026-11-28 · Q8 화면 구성 → 첫 화면은 기존 배치, Herdr Deck 은 폴더 안 (agent 9개) · 첫 화면을 다른 용도로 유지
 
 - 2026-11-28 · focused 키 표시 → 굵은 흰색 테두리 + 번호 배지 반전, 상태색은 유지 · 사용자 요청: 대상 agent 를 테두리·색으로 구분
+- 2026-11-28 · Q9 연동 대상 → herdr 데스크톱 앱(herdr-app + hc), 터미널 herdr 0.9.5 어댑터는 삭제 · 사용자가 주로 쓰는 쪽, 필요한 기능이 모두 있다
+- 2026-11-28 · 키 그림 → resvg-wasm + macOS AppleGothic · 한글 표시, 네이티브 모듈·글꼴 배포 없음
+- 2026-11-28 · 키 글자 언어 → 한국어/영어, 설정 `language` 가 우선이고 없으면 Studio 언어를 따름 · 사용자 요청
+- 2026-11-28 · LCD 용도 → focus 된 agent 세부 정보 · 사용자 요청
+- 2026-11-28 · 언어 전환 → 설정 파일 `language` (또는 Studio 언어)로만, 키 동작 없음 · LCD 터치가 플러그인에 오지 않음, 키를 쓰지 않기로 함
+- 2026-11-28 · LCD 시계 겹침 → `3_2` 액션 `SmallViewMode: 2` · ulanzi-orca-skill 프로필과 같은 값, 실장치에서 해결 확인
+- 2026-11-28 · 종류 표시 → 오른쪽 위 종류 배지(색 + 이니셜), 바탕색은 상태 유지 · 상태가 더 중요, 종류는 작게 구분
+- 2026-11-28 · 상태 글자 → 여유 · 진행 중 · 응답 필요 · 완료 · 오류, 공용 키 "다음 응답" · "대기" 가 blocked 와 헷갈림
 ## 후속 확인
 
-- herdr 서버를 켠 상태에서 `agent.list` 의 실제 나열 순서를 확인한다. "herdr 순서" 의 정확한 정의(workspace → tab → pane)를 여기서 확정한다.
+- `herdr-app ls` 의 space → tab → terminal 순서가 창의 agent 목록(`agent.next`) 순서와 같은지 실제 창에서 확인한다.
 - 실제 D200 에서 Claude Code 승인 화면에 `1` + Enter / Esc 가 의도대로 동작하는지 확인한다.
