@@ -54,7 +54,9 @@ pnpm install
 | 아랫줄 왼쪽부터 | **Approve**, **Deny**, **Next Waiting** |
 | 넓은 LCD (오른쪽 아래) | **Prompt Display** |
 
-LCD 에 그림이 제대로 나오려면 `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/` 아래 그 폴더 페이지의 `manifest.json` 에서 Prompt Display 액션에 `"ActionParam": {"SmallViewMode": 2}` 가 있어야 합니다. 없으면 Studio 시계가 그 위에 겹칩니다. 파일은 Studio 를 종료한 상태에서 고치세요.
+폴더를 여는 키의 위치는 자유입니다. `install.sh` 는 플러그인만 설치하고, 프로필이나 키 배치는 바꾸지 않습니다. 빈 키에 새 폴더를 만들어도 되고, 쓰지 않는 폴더를 바꿔 써도 됩니다. 예를 들어 Studio 기본 D200 프로필의 `2_2` 키는 웹사이트 바로가기를 모아 둔 "AI Solutions" 폴더입니다. 이 폴더를 비우고 Herdr Deck 으로 채우면, 첫 화면의 다른 키는 그대로 둔 채 쓸 수 있습니다.
+
+LCD 에 그림이 제대로 나오려면 `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/` 아래 그 폴더 페이지의 `manifest.json` 에서 Prompt Display 액션에 `"ActionParam": {"SmallViewMode": 2}` 가 있어야 합니다. 없으면 Studio 시계가 그 위에 겹칩니다. 프로필 파일을 직접 고칠 때는 Studio 를 종료하고 `UlanziDeck` 폴더를 먼저 백업하세요.
 
 ## 설정
 

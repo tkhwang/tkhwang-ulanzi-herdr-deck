@@ -54,7 +54,9 @@ Then fully quit Ulanzi Studio (closing the window leaves it running) and open it
 | Bottom row, left to right | **Approve**, **Deny**, **Next Waiting** |
 | Wide LCD (bottom right) | **Prompt Display** |
 
-The LCD needs `"ActionParam": {"SmallViewMode": 2}` on the Prompt Display action in the folder page's `manifest.json` under `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/`; otherwise Studio draws its clock over it. Edit the file while Studio is quit.
+Which key opens the folder is up to you; `install.sh` only installs the plugin and never changes your profiles or keys. You can add the folder on a free key, or reuse a folder you do not need. For example, the `2_2` key of Studio's default D200 profile is an "AI Solutions" folder of website shortcuts, which can be emptied and refilled as the Herdr Deck while the rest of the first page stays as it is.
+
+The LCD needs `"ActionParam": {"SmallViewMode": 2}` on the Prompt Display action in the folder page's `manifest.json` under `~/Library/Application Support/Ulanzi/UlanziDeck/ProfilesV2/`; otherwise Studio draws its clock over it. Quit Studio and back up the `UlanziDeck` folder before editing profile files by hand.
 
 ## Configure
 
