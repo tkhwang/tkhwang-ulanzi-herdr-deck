@@ -229,8 +229,17 @@ export function restoreDir(studioDir, deckPageId) {
   return path.join(path.dirname(studioDir), "herdrdeck-backups", "restore", deckPageId);
 }
 
+// A missing registry is empty (decks laid out by hand have none). One that exists but cannot be
+// read stops the caller before it changes anything: treating it as empty would drop every key's
+// original and the saved copies with it.
 function readRestore(studioDir) {
-  return readJson(restoreFile(studioDir)) ?? {};
+  const file = restoreFile(studioDir);
+  if (!fs.existsSync(file)) return {};
+  const records = readJson(file);
+  if (!records || typeof records !== "object" || Array.isArray(records)) {
+    throw new Error(`Cannot read ${file}; fix or move it aside first. Nothing was changed.`);
+  }
+  return records;
 }
 
 // Whether setup recorded what the key opening this deck held, so remove can put it back.
@@ -342,6 +351,7 @@ export function setupDeck({ studioDir, profile, key, iconPath, pluginVersion, pa
   const home = firstPage(profile);
   if (!home) throw new Error(`Profile "${profile.name}" has no first page`);
   if (!fs.existsSync(iconPath)) throw new Error(`Folder icon not found: ${iconPath}`);
+  readRestore(studioDir); // an unreadable registry stops setup before anything is written
 
   const backup = backupProfile(profile, studioDir, now);
 
@@ -411,11 +421,13 @@ function keypadForWrite(data) {
  */
 export function removeDecks({ studioDir, profiles, now = new Date() }) {
   const decks = findDecks(profiles);
-  const records = readRestore(studioDir);
+  const records = readRestore(studioDir); // throws before any change if the registry is unreadable
   const removed = [];
   const skipped = [];
   const keys = [];
   const backups = new Map();
+  // Pages this run deleted: a deck nested in another deck has its opener on the outer page.
+  const deleted = new Set();
   for (const deck of decks) {
     if (deck.topIndex) {
       skipped.push(deck);
@@ -424,36 +436,56 @@ export function removeDecks({ studioDir, profiles, now = new Date() }) {
     if (!backups.has(deck.profile.dir)) backups.set(deck.profile.dir, backupProfile(deck.profile, studioDir, now));
     const record = records[deck.page.id];
     const saved = restoreDir(studioDir, deck.page.id);
-    let putBack = false;
-    for (const { page, pos } of deck.openers) {
+    const openers = deck.openers.filter((o) => !deleted.has(o.page.dir));
+    const isOriginalKey = (o) => record?.profile === deck.profile.dir && record.page === o.page.id && record.key === o.pos;
+    const putBack = Boolean(record) && openers.some(isOriginalKey);
+
+    // 1. Bring back the pages the original key led to before anything is removed, so a failed copy
+    //    leaves the deck in place for a later run to finish. Each page is copied beside the pages
+    //    and renamed into place, so a failed copy never leaves half a page that looks restored. A
+    //    page that reuses the deck's own id (a folder emptied and refilled by hand) waits for step 3.
+    let staged;
+    if (putBack) {
+      for (const id of record.pages ?? []) {
+        const src = path.join(saved, "pages", id);
+        const dest = path.join(deck.profile.path, "Profiles", id);
+        if (!fs.existsSync(src) || (id !== deck.page.id && fs.existsSync(dest))) continue;
+        const tmp = path.join(deck.profile.path, `.herdrdeck-restore-${id}`);
+        fs.rmSync(tmp, { recursive: true, force: true });
+        fs.cpSync(src, tmp, { recursive: true });
+        if (id === deck.page.id) staged = tmp;
+        else fs.renameSync(tmp, dest);
+      }
+    }
+
+    // 2. The keys that opened the deck: the original action and its pictures, or an empty key.
+    for (const opener of openers) {
+      const { page, pos } = opener;
       const actions = keypadForWrite(page.data);
       const view = actions[pos]?.ViewParam?.[0];
       // Our picture only: a user image Studio stored under the name we gave it.
       if (view?.IconEx === `Images/${FOLDER_ICON_NAME}` && /^Images\/user_[0-9a-f-]+\.png$/.test(view.IconRel ?? "")) {
         fs.rmSync(path.join(page.dir, view.IconRel), { force: true });
       }
-      const original = record && record.profile === deck.profile.dir && record.page === page.id && record.key === pos ? record.replaced : null;
+      const original = putBack && isOriginalKey(opener) ? record.replaced : null;
       if (original) {
         actions[pos] = original;
-        putBack = true;
         for (const rel of record.images ?? []) copyIfPresent(path.join(saved, "images", rel), path.join(page.dir, rel));
       } else delete actions[pos];
       writeJson(page.file, page.data);
       keys.push({ deck, pos, restored: original });
     }
+
+    // 3. The deck page itself, then the staged original in its place.
     fs.rmSync(deck.page.dir, { recursive: true, force: true });
-    // After the deck page is gone: a folder replaced by hand may have reused the same page id.
-    if (putBack) {
-      for (const id of record.pages ?? []) {
-        const dest = path.join(deck.profile.path, "Profiles", id);
-        const src = path.join(saved, "pages", id);
-        if (!fs.existsSync(dest) && fs.existsSync(src)) fs.cpSync(src, dest, { recursive: true });
-      }
-    }
+    deleted.add(deck.page.dir);
+    if (staged) fs.renameSync(staged, deck.page.dir);
+
+    // 4. Only now is the record done with; saved after each deck so a later failure keeps the rest.
     fs.rmSync(saved, { recursive: true, force: true });
     delete records[deck.page.id];
+    writeRestore(studioDir, records);
     removed.push(deck);
   }
-  writeRestore(studioDir, records);
   return { removed, skipped, keys, backups: [...backups.values()] };
 }

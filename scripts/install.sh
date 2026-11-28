@@ -52,8 +52,15 @@ rsync -a --delete --exclude ".DS_Store" "$ROOT/$PLUGIN_NAME/" "$TARGET/"
 ok "Installed to $TARGET"
 
 if ((layout)); then
+  # Setup quits and reopens Studio only when it writes the layout. When it only checks an existing
+  # deck or prints the guide, a Studio that was running still has the old plugin loaded.
+  studio_process="${HERDRDECK_STUDIO_PROCESS:-UlanziDeck}"
+  studio_before="$(pgrep -x "$studio_process" || true)"
   # Asks before changing anything, backs the profile up, and writes only while Studio is closed.
   node "$ROOT/scripts/layout.mjs" setup --studio-dir "$STUDIO_DIR" ${layout_args[@]+"${layout_args[@]}"}
+  if [[ -n "$studio_before" && "$studio_before" == "$(pgrep -x "$studio_process" || true)" ]]; then
+    info "Fully quit Ulanzi Studio (closing the window keeps it running) and open it again to load the updated plugin."
+  fi
 else
   info "Fully quit Ulanzi Studio (closing the window keeps it running) and open it again to load the plugin."
   info "Lay out the keys later with: node scripts/layout.mjs setup"

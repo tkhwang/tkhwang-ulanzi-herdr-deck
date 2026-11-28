@@ -34,15 +34,22 @@ const ICON = path.join(ROOT, "assets", "layout", "Herdr.png");
 
 function parseArgs(argv) {
   const opts = { command: argv[0] ?? "check", yes: false };
+  // A value-taking option without a value is an error: a missing --studio-dir must never fall
+  // back to the real Studio folder.
+  const value = (i, name) => {
+    const v = argv[i];
+    if (v === undefined || v === "" || v.startsWith("-")) throw new Error(`${name} needs a value`);
+    return v;
+  };
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === "--yes" || arg === "-y") opts.yes = true;
-    else if (arg === "--profile") opts.profile = argv[++i];
-    else if (arg === "--key") opts.key = argv[++i];
-    else if (arg === "--studio-dir") opts.studioDir = argv[++i];
+    else if (arg === "--profile") opts.profile = value(++i, arg);
+    else if (arg === "--key") opts.key = value(++i, arg);
+    else if (arg === "--studio-dir") opts.studioDir = value(++i, arg);
     else throw new Error(`Unknown option: ${arg}`);
   }
-  opts.studioDir ??= defaultStudioDir();
+  if (opts.studioDir === undefined) opts.studioDir = defaultStudioDir();
   return opts;
 }
 
@@ -90,20 +97,19 @@ function quitStudio() {
   return !studioRunning();
 }
 
-// Studio rewrites profiles from memory, so nothing is written while it runs.
-// Returns true when Studio is closed, and whether we closed it.
+// Studio rewrites profiles from memory, so nothing is written while it runs. Returns whether
+// Studio is closed and whether we closed it; closed is false only when the user said no. When
+// Studio cannot be closed it throws, so the CLI exits non-zero and callers such as uninstall.sh stop.
 async function ensureStudioClosed(opts) {
   if (!studioRunning()) return { closed: true, quitByUs: false };
   if (!interactive && !opts.yes) {
-    bad("Ulanzi Studio is running; quit it and run this again (or pass --yes to let this quit it).");
-    return { closed: false, quitByUs: false };
+    throw new Error("Ulanzi Studio is running; quit it and run this again (or pass --yes to let this quit it). Nothing was changed.");
   }
   if (interactive && !opts.yes && !(await confirm("Ulanzi Studio must be closed to change its profile. Quit it now?", true))) {
     return { closed: false, quitByUs: false };
   }
   if (!quitStudio()) {
-    bad("Ulanzi Studio did not quit. Quit it from its menu bar icon and run this again.");
-    return { closed: false, quitByUs: false };
+    throw new Error("Ulanzi Studio did not quit. Quit it from its menu bar icon and run this again. Nothing was changed.");
   }
   return { closed: true, quitByUs: true };
 }
@@ -281,7 +287,7 @@ async function setup(opts) {
 
   const studio = await ensureStudioClosed(opts);
   if (!studio.closed) {
-    bad('Nothing changed. Run "node scripts/layout.mjs setup" once Studio is closed.');
+    info('Nothing changed. Run "node scripts/layout.mjs setup" when you are ready.');
     return;
   }
 
@@ -328,7 +334,7 @@ async function remove(opts) {
   }
   const studio = await ensureStudioClosed(opts);
   if (!studio.closed) {
-    bad("Nothing changed.");
+    info("Nothing changed.");
     return;
   }
   const result = removeDecks({ studioDir: opts.studioDir, profiles: loadProfiles(opts.studioDir) });

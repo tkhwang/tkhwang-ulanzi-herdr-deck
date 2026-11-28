@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -260,6 +261,67 @@ describe("layout", () => {
     expect(keypad(readJson(path.join(profilePath, "Profiles", "reused", "manifest.json")))["1_0"]).toEqual(hotkey);
   });
 
+  it("stops before changing anything when restore.json cannot be read", () => {
+    const { pageId } = setup("0_0");
+    fs.writeFileSync(restoreFile(studioDir), '{"truncated": ');
+    const homeFile = path.join(profilePath, "Profiles", "home", "manifest.json");
+    const before = fs.readFileSync(homeFile, "utf8");
+
+    expect(() => removeDecks({ studioDir, profiles: loadProfiles(studioDir), now: NOW })).toThrow(/Cannot read .*restore\.json/);
+    expect(fs.readFileSync(homeFile, "utf8")).toBe(before);
+    expect(fs.existsSync(path.join(profilePath, "Profiles", pageId))).toBe(true);
+    expect(fs.readFileSync(restoreFile(studioDir), "utf8")).toBe('{"truncated": ');
+
+    const pagesBefore = fs.readdirSync(path.join(profilePath, "Profiles")).sort();
+    expect(() => setup("1_0")).toThrow(/Cannot read .*restore\.json/);
+    expect(fs.readdirSync(path.join(profilePath, "Profiles")).sort()).toEqual(pagesBefore);
+  });
+
+  it("removes a deck nested in another deck without writing to the deleted outer page", () => {
+    const { pageId } = setup("2_2");
+    // A second deck whose folder key sits on the first deck's page ("inner" sorts after any uuid).
+    const outerFile = path.join(profilePath, "Profiles", pageId, "manifest.json");
+    const outer = readJson(outerFile);
+    keypad(outer)["1_0"] = { Action: FOLDER, ActionParam: { ProfileUUID: "inner" } };
+    writeJson(outerFile, outer);
+    writeJson(path.join(profilePath, "Profiles", "inner", "manifest.json"), {
+      Controllers: [{ Actions: { "1_0": { Action: "app.tkbetter.herdrdeck.ulanzi.slot" } }, Type: "Keypad" }],
+    });
+
+    const result = removeDecks({ studioDir, profiles: loadProfiles(studioDir), now: NOW });
+    expect(result.removed).toHaveLength(2);
+    expect(fs.existsSync(path.join(profilePath, "Profiles", pageId))).toBe(false);
+    expect(fs.existsSync(path.join(profilePath, "Profiles", "inner"))).toBe(false);
+    expect(keypad(readJson(path.join(profilePath, "Profiles", "home", "manifest.json")))).toEqual({ "0_0": hotkey });
+  });
+
+  it("keeps the deck and its record when bringing back a saved page fails, and finishes on a later run", () => {
+    const homeFile = path.join(profilePath, "Profiles", "home", "manifest.json");
+    const oldFolder = { Action: FOLDER, ActionID: "f", ActionParam: { ProfileUUID: "outer" } };
+    const home = readJson(homeFile);
+    keypad(home)["1_0"] = oldFolder;
+    writeJson(homeFile, home);
+    writeJson(path.join(profilePath, "Profiles", "outer", "manifest.json"), { Controllers: [{ Actions: { "1_0": hotkey }, Type: "Keypad" }] });
+    const { pageId } = setup("1_0");
+    fs.rmSync(path.join(profilePath, "Profiles", "outer"), { recursive: true }); // dropped by Studio
+
+    const savedFile = path.join(restoreDir(studioDir, pageId), "pages", "outer", "manifest.json");
+    fs.chmodSync(savedFile, 0o000);
+    try {
+      expect(() => removeDecks({ studioDir, profiles: loadProfiles(studioDir), now: NOW })).toThrow();
+      expect(fs.existsSync(path.join(profilePath, "Profiles", pageId))).toBe(true);
+      expect(keypad(readJson(homeFile))["1_0"].ActionParam.ProfileUUID).toBe(pageId);
+      expect(Object.keys(readJson(restoreFile(studioDir)))).toEqual([pageId]);
+    } finally {
+      fs.chmodSync(savedFile, 0o644);
+    }
+
+    removeDecks({ studioDir, profiles: loadProfiles(studioDir), now: NOW });
+    expect(keypad(readJson(homeFile))["1_0"]).toEqual(oldFolder);
+    expect(keypad(readJson(path.join(profilePath, "Profiles", "outer", "manifest.json")))["1_0"]).toEqual(hotkey);
+    expect(fs.existsSync(restoreFile(studioDir))).toBe(false);
+  });
+
   it("keeps backups made in the same second apart", () => {
     const first = setup("2_2").backup;
     const second = removeDecks({ studioDir, profiles: loadProfiles(studioDir), now: NOW }).backups[0];
@@ -324,5 +386,31 @@ describe("layout", () => {
     expect(keyLabel({ Action: FOLDER, ViewParam: [{ IconEx: "C:/x/c4917b7c172abd9c8bfa1c35721f0ba3.jpg" }] })).toBe("Subpage");
     expect(keyLabel({ Action: "com.example.thing.run", Name: "运行" })).toBe("run");
     expect(keyLabel({ Action: "com.example.thing.run", Name: "Run it" })).toBe("Run it");
+  });
+});
+
+describe("layout CLI", () => {
+  const CLI = path.join(import.meta.dirname, "..", "scripts", "layout.mjs");
+  const run = (args: string[], env: Record<string, string> = {}) =>
+    spawnSync(process.execPath, [CLI, ...args], { encoding: "utf8", env: { ...process.env, NO_COLOR: "1", ...env } });
+
+  it("rejects a value-taking option without a value instead of using the real Studio folder", () => {
+    for (const args of [["check", "--studio-dir"], ["remove", "--yes", "--studio-dir"], ["setup", "--key", "--yes"]]) {
+      const result = run(args);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/needs a value/);
+    }
+  });
+
+  it("exits non-zero and changes nothing when Studio is running and cannot be closed", () => {
+    // The node running this test stands in for a running Studio; this path never calls osascript.
+    const homeFile = path.join(profilePath, "Profiles", "home", "manifest.json");
+    const before = fs.readFileSync(homeFile, "utf8");
+    const result = run(["setup", "--studio-dir", studioDir, "--profile", "Default Profile", "--key", "2_2"], {
+      HERDRDECK_STUDIO_PROCESS: path.basename(process.execPath),
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/Ulanzi Studio is running/);
+    expect(fs.readFileSync(homeFile, "utf8")).toBe(before);
   });
 });
