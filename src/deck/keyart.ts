@@ -129,9 +129,8 @@ export interface ArtOptions {
 export function slotSvg(view: SlotView, opts: ArtOptions = {}): string {
   const strings = STRINGS[opts.lang ?? "en"];
   if (view.kind === "empty") {
-    return svg(
-      `<rect width="144" height="144" rx="18" fill="${EMPTY_BG}"/>` + text(72, 84, 30, "#3f3f46", String(view.number), { anchor: "middle" }),
-    );
+    // no number: a key-position number would read as a space number
+    return svg(`<rect width="144" height="144" rx="18" fill="${EMPTY_BG}"/>`);
   }
   if (view.kind === "more") {
     return svg(
@@ -141,7 +140,7 @@ export function slotSvg(view: SlotView, opts: ArtOptions = {}): string {
     );
   }
 
-  const { agent, number } = view;
+  const { agent, number, sub } = view;
   const style = STATUS_STYLE[agent.status];
   const bg = opts.blinkAlt && style.bgAlt ? style.bgAlt : style.bg;
   const folder = opts.folder ?? agent.label ?? "";
@@ -158,7 +157,13 @@ export function slotSvg(view: SlotView, opts: ArtOptions = {}): string {
   parts.push(badgeSvg(agent.kind, 112, 34, 19));
 
   parts.push(text(14, 88, 21, "#ffffff", fitText(strings.status[agent.status], 21, 116), { bold: true }));
-  wrapText(folder, 15, 118).forEach((line, i) => parts.push(text(14, 110 + i * 18, 15, "rgba(255,255,255,0.88)", line)));
+  if (sub) {
+    // space name, then what tells this agent apart from the others in the space
+    parts.push(text(14, 110, 15, "rgba(255,255,255,0.72)", fitText(folder, 15, 118)));
+    parts.push(text(14, 128, 15, "#ffffff", fitText(sub, 15, 118), { bold: true }));
+  } else {
+    wrapText(folder, 15, 118).forEach((line, i) => parts.push(text(14, 110 + i * 18, 15, "rgba(255,255,255,0.88)", line)));
+  }
 
   if (agent.focused) {
     parts.push(`<rect x="4" y="4" width="136" height="136" rx="15" fill="none" stroke="#ffffff" stroke-width="8"/>`);
@@ -188,8 +193,11 @@ function badgeSvg(kind: string | null, cx: number, cy: number, r: number): strin
 }
 
 export interface LcdModel {
-  /** The focused agent with get() details, and its slot number (null when not on this page). */
-  readonly focused: { readonly agent: Agent; readonly number: number | null } | null;
+  /**
+   * The focused agent with get() details, its space number (null when unknown) and the name that
+   * tells it apart inside its space (null when it is alone there).
+   */
+  readonly focused: { readonly agent: Agent; readonly number: number | null; readonly sub?: string | null } | null;
   readonly counts: { readonly blocked: number; readonly working: number; readonly total: number };
   /** ms since the focused agent entered its status (from status_ms); null when unknown. */
   readonly elapsedMs: number | null;
@@ -220,7 +228,7 @@ export function lcdSvg(m: LcdModel): string {
     return svg(parts.join(""), W, H);
   }
 
-  const { agent, number } = m.focused;
+  const { agent, number, sub } = m.focused;
   const style = STATUS_STYLE[agent.status];
   const bg = m.blinkAlt && style.bgAlt ? style.bgAlt : style.bg;
 
@@ -258,7 +266,7 @@ export function lcdSvg(m: LcdModel): string {
       parts.push(text(x, activityTop + i * 19, 15, "#d4d4d8", line)),
     );
   }
-  const meta = [kindLabel(agent.kind), agent.label, m.elapsedMs === null ? null : strings.elapsed(m.elapsedMs)]
+  const meta = [kindLabel(agent.kind), agent.label, sub, m.elapsedMs === null ? null : strings.elapsed(m.elapsedMs)]
     .filter(Boolean)
     .join(" · ");
   parts.push(text(x, H - 46, 14, "#a1a1aa", fitText(meta, 14, maxW)));

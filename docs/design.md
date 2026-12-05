@@ -40,7 +40,13 @@ herdr 데스크톱 앱(herdr-app + herdr-core `hc`)이 실행 중인 coding agen
 
 ### agent 키 (폴더 안 0–1행, 9개)
 
-- 표시: 상태색, 번호, agent 종류 배지, 상태 글자, 폴더 이름. blocked 는 깜빡인다.
+- 표시: 상태색, 번호, agent 종류 배지, 상태 글자, 이름. blocked 는 깜빡인다.
+  - 번호는 space 번호다. agent 가 있는 space 만 herdr 순서대로 1번부터 센다. 같은 space 의 agent 키는 같은 번호를 쓴다.
+    - herdr 전체 space 위치는 쓰지 않는다. agent 없는 space 가 많아 숫자가 키 수를 넘기 때문이다.
+  - 이름 첫 줄은 space 이름이다. space 에 agent 가 둘 이상이면 둘째 줄에 그 agent 를 구분하는 이름을 쓴다.
+    - terminal 이름, 없으면 탭 이름(`feat/x` 처럼 `/` 가 있으면 마지막 마디), 탭 이름이 기본 번호(`1`, `2` …)면 space 안 순번 `#1`, `#2`.
+    - 같은 space 안에서 이름이 겹치면 뒤에 순번(`#2`)을 붙인다.
+    - agent 가 하나인 space 는 space 이름만 두 줄까지 쓴다.
   - 종류 배지: 오른쪽 위 원에 종류색과 이니셜, 흰 테두리. Claude `C` 주황갈색, Codex `X` 검정, Grok `G` 보라, 그 밖은 회색에 첫 글자.
     - herdr 가 알려 주는 종류 이름(`claude-code` 등)에 claude / codex / grok 이 들어 있는지로 판단한다.
   - 상태 글자: 여유(idle) · 진행 중(working) · 응답 필요(blocked) · 완료(done) · 오류(error). 영어는 Idle · Working · Needs input · Done · Error.
@@ -51,8 +57,10 @@ herdr 데스크톱 앱(herdr-app + herdr-core `hc`)이 실행 중인 coding agen
     - 상태색은 그대로 유지한다. 테두리는 "대상", 바탕색은 "상태" 로 의미를 나눈다.
     - blocked 이면서 focused 면 깜빡이는 동안에도 테두리는 계속 보인다.
 - 누르면 `agent.focus` 로 그 agent 로 이동한다. agent 에 키 입력은 보내지 않는다.
-- 할당: herdr 순서대로 1번부터 채운다. agent 가 닫히면 뒤쪽이 한 칸씩 당겨진다.
+- 할당: herdr 순서대로 왼쪽부터 채우고, 같은 space 의 agent 는 붙여 둔다. agent 가 닫히면 뒤쪽이 한 칸씩 당겨진다.
+- 빈 키는 번호 없이 어둡게 둔다. 키 위치 번호는 space 번호와 헷갈린다.
 - agent 가 9개를 넘으면 9번 키가 "+N 다음 페이지" 가 된다.
+  - 한 space 가 두 페이지로 갈리지 않게 페이지를 나눈다. space 하나의 agent 가 한 페이지(8개)보다 많을 때만 나눈다.
 
 ### 공용 키 (2행)
 
@@ -69,8 +77,8 @@ herdr 데스크톱 앱(herdr-app + herdr-core `hc`)이 실행 중인 coding agen
 - 다음 응답: 지금 focus 된 agent 다음의 blocked agent 로 focus 를 옮긴다 (끝에서 처음으로 돈다).
 - 공용 키는 한 번에 하나만 처리한다. 결과(보냄, 응답 대기 아님, 화면이 바뀜 등)는 LCD 아래쪽에 2.5초간 띠로 표시한다.
 - 넓은 LCD (Prompt Display, 458×196): focus 된 agent(승인/거부 대상)의 세부 정보를 표시한다.
-  - 왼쪽: 상태색 칸을 일반 키와 같은 배치로 그리고, LCD 높이 전체(196×196)로 키운다. LCD 높이가 실물 키 한 칸 높이와 비슷해서, 144 로 그리면 장치에서 키보다 작아 보였다. 왼쪽 위 번호 배지(focus 된 키처럼 흰색 반전, 다른 페이지면 `·`), 오른쪽 위 종류 배지, 아래 상태 글자. blocked 이면 키와 함께 깜빡인다.
-  - 오른쪽: 세션 제목(`hc get` 의 `title`, 없으면 space 이름), 지금 하는 일(`status.msg`), 종류 · 폴더 · 상태 유지 시간(`status_ms` 기준).
+  - 왼쪽: 상태색 칸을 일반 키와 같은 배치로 그리고, LCD 높이 전체(196×196)로 키운다. LCD 높이가 실물 키 한 칸 높이와 비슷해서, 144 로 그리면 장치에서 키보다 작아 보였다. 왼쪽 위 space 번호 배지(focus 된 키처럼 흰색 반전), 오른쪽 위 종류 배지, 아래 상태 글자. blocked 이면 키와 함께 깜빡인다.
+  - 오른쪽: 세션 제목(`hc get` 의 `title`, 없으면 space 이름), 지금 하는 일(`status.msg`), 종류 · space 이름 · 구분 이름(agent 가 둘 이상인 space) · 상태 유지 시간(`status_ms` 기준).
   - 오른쪽 아래: 전체 요약 (응답 필요 · 진행 중 · 전체 수). 알림 띠도 같은 자리에 뜬다.
   - focus 된 agent 가 없으면 "선택된 agent 없음" 과 요약만 표시한다.
   - blocked 일 때는 지금 하는 일 대신 질문과 선택지(`hc read` 로 읽은 번호 메뉴)를 보여 준다.
@@ -112,7 +120,7 @@ Ulanzi Studio ⇄ (WebSocket) ⇄ 플러그인(Node)
 - herdr 연동 대상: herdr 데스크톱 앱 (herdr-app 0.1.18, herdr-core `hc` 0.1.22). 터미널 herdr(0.9.5, `herdr.sock`)는 첫 버전에서 다루지 않는다.
   - 문서화된 CLI 를 `execFile` 로 호출한다 (호출당 약 7ms). Studio 는 셸 PATH 없이 플러그인을 띄우므로 `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin` 에서 찾고, 설정 `hcPath`·`herdrAppPath` 로 바꿀 수 있다.
   - 순서·focus: `herdr-app ls` (space → tab → terminal, 창의 agent 목록 순서) 와 `herdr-app status` 의 `agent`.
-    - status 가 있는 terminal 만 agent 다. 상태 값은 `idle`·`working`·`done`·`blocked`·`error`.
+    - status 가 있는 terminal 만 agent 다. 종류(`app`)가 codex 등이어도 status 가 없으면 넣지 않는다. 상태 값은 `idle`·`working`·`done`·`blocked`·`error`.
     - 창이 닫혀 있으면 `hc ls --json` 으로 대신하고, focus 는 없다.
   - 응답 직전 재확인: `hc get <t> --json` 의 `state`·`status.state`·`status_ms`.
   - 동작: focus 는 `herdr-app do agent.focus --terminal <t>`, 키 입력은 `hc keys <t> <keys...>`, 질문 화면은 `hc read <t>`.
@@ -236,6 +244,8 @@ tkhwang-ulanzi-herdr-deck/
 - 2026-11-28 · LCD 시계 겹침 → `3_2` 액션 `SmallViewMode: 2` · ulanzi-orca-skill 프로필과 같은 값, 실장치에서 해결 확인
 - 2026-11-28 · 종류 표시 → 오른쪽 위 종류 배지(색 + 이니셜), 바탕색은 상태 유지 · 상태가 더 중요, 종류는 작게 구분
 - 2026-11-28 · 상태 글자 → 여유 · 진행 중 · 응답 필요 · 완료 · 오류, 공용 키 "다음 응답" · "대기" 가 blocked 와 헷갈림
+- 2026-12-05 · 한 space 의 여러 agent → 키는 agent 마다 하나, 번호는 space 번호(agent 있는 space 만 셈), 둘째 줄에 구분 이름 · 한 번 눌러 바로 그 agent 로 가면서 같은 번호로 같은 space 임을 보임. 승인·거부는 herdr focus 기준이라 키 묶음과 무관
+- 2026-12-05 · status 없는 terminal → 종류가 codex 여도 제외 · 사용자 결정
 - 2026-11-28 · 승인 방식 → 화면의 번호 메뉴에서 그냥 "Yes" 번호를 누르고, 같은 질문이 남아 있을 때만 Enter · blocked 만으로는 어떤 선택지가 강조됐는지 알 수 없음, 새 질문에 잘못 답하지 않기
 - 2026-11-28 · 키 배치 방식 → 프리셋 프로필 대신 install 이 키를 물어 사용자 프로필에 폴더와 Herdr 그림 키를 만들고, uninstall 이 그 키를 원래대로 되돌림 · 사용자 요청, 기존 첫 화면을 유지하면서 수동 배치·`SmallViewMode` 수정을 없앰
 - 2026-11-28 · 프로필 쓰기 안전장치 → Studio 종료 상태에서만 쓰기, 쓰기 전 프로필 통째 백업, 원래 키 기록 · 프로필 형식은 비공개(3.4.16 기준), 실행 중 Studio 가 덮어씀

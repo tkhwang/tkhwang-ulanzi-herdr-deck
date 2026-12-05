@@ -1,7 +1,7 @@
 // Plugin entry, run by Ulanzi Studio's bundled Node as
 // `node plugin/app.js <address> <port> <language> <studio version>`.
 //
-// Agent keys show live status (colour, number, kind badge, folder; blocked blinks; the focused
+// Agent keys show live status (colour, space number, kind badge, space name; blocked blinks; the focused
 // agent gets a white border) and focus their agent when pressed. The wide LCD shows the focused
 // agent's details and its pending question (LCD touches go to Studio, not to the plugin).
 // Approve / Deny answer the focused agent; Next waiting moves focus to the next blocked agent.
@@ -13,7 +13,7 @@ import { loadConfig } from "./core/config.js";
 import { log, LOG_PATH } from "./core/log.js";
 import { parsePrompt, type Prompt } from "./core/prompt.js";
 import { approve, deny, nextWaiting, type Outcome, type Shown } from "./core/respond.js";
-import { assignSlots, orderKeys, type SlotView } from "./core/slots.js";
+import { assignSlots, orderKeys, placeAgents, type SlotView } from "./core/slots.js";
 import type { Agent } from "./core/source.js";
 import { resolveLang, STRINGS } from "./deck/i18n.js";
 import { labelSvg, lcdSvg, slotSvg } from "./deck/keyart.js";
@@ -86,9 +86,10 @@ function staticArt(action: string): string | null {
 function lcdArt(): string {
   const focused = agents.find((a) => a.focused) ?? null;
   const detail = focused && focusedDetail?.id === focused.id ? { ...focused, ...pickDetail(focusedDetail) } : focused;
-  const slot = focused ? shownSlots.find((s) => s.view.kind === "agent" && s.view.agent.id === focused.id)?.view : undefined;
+  // space number and name from all agents, so they show even when its key is on another page
+  const placed = focused ? placeAgents(agents).flat().find((p) => p.agent.id === focused.id) : undefined;
   return lcdSvg({
-    focused: detail ? { agent: detail, number: slot?.kind === "agent" ? slot.number : null } : null,
+    focused: detail ? { agent: detail, number: placed?.number ?? null, sub: placed?.sub ?? null } : null,
     counts: {
       blocked: agents.filter((a) => a.status === "blocked").length,
       working: agents.filter((a) => a.status === "working").length,
