@@ -70,6 +70,7 @@ describe("agentsFromApp", () => {
               terminals: [{ terminal: "t24w", pane: "p2", status: "idle", app: "claude-code", name: null }],
             },
             { id: "tb3", name: "2", terminals: [{ terminal: "t24x", pane: "p3", status: "done", app: "claude-code", name: null }] },
+            { id: "tb4", name: "feat/blank", terminals: [{ terminal: "t24y", pane: "p4", status: "idle", app: "claude-code", name: " " }] },
           ],
         },
       ],
@@ -77,6 +78,7 @@ describe("agentsFromApp", () => {
     expect(agentsFromApp(ls, {}).map((a) => [a.id, a.label, a.subLabel, a.workspaceId])).toEqual([
       ["t24w", "tk-octo", "enhance-task-suggestion", "spB"],
       ["t24x", "tk-octo", null, "spB"],
+      ["t24y", "tk-octo", "blank", "spB"], // a blank terminal name falls back to the tab name
     ]);
   });
 

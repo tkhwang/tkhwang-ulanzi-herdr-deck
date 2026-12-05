@@ -50,13 +50,31 @@ export function placeAgents(agents: readonly Agent[]): Placed[][] {
   }
   return [...groups.values()].map((group, gi) => {
     if (group.length === 1) return [{ agent: group[0] as Agent, number: gi + 1, sub: null }];
-    const names = group.map((a, i) => a.subLabel || `#${i + 1}`);
-    return group.map((agent, i) => {
-      const name = names[i] as string;
-      const clash = names.filter((n) => n === name).length > 1 && !name.startsWith("#");
-      return { agent, number: gi + 1, sub: clash ? `${name} #${i + 1}` : name };
-    });
+    const subs = uniqueNames(group.map((a) => a.subLabel?.trim() || null));
+    return group.map((agent, i) => ({ agent, number: gi + 1, sub: subs[i] as string }));
   });
+}
+
+/**
+ * Names that tell the agents of one space apart, all different. A name only one agent has stays
+ * as it is; a name several share gets its place in the space (" #2"); no name becomes "#2".
+ * Anything still taken after that (a literal "review #1") gets the place again until it is free.
+ */
+export function uniqueNames(names: readonly (string | null)[]): string[] {
+  const count = new Map<string, number>();
+  for (const n of names) if (n) count.set(n, (count.get(n) ?? 0) + 1);
+  const used = new Set<string>();
+  const out: (string | null)[] = names.map((n) => (n && count.get(n) === 1 ? n : null));
+  for (const n of out) if (n) used.add(n);
+  names.forEach((n, i) => {
+    if (out[i]) return;
+    const place = `#${i + 1}`;
+    let name = n ? `${n} ${place}` : place;
+    while (used.has(name)) name = `${name} ${place}`;
+    used.add(name);
+    out[i] = name;
+  });
+  return out as string[];
 }
 
 /** Cut spaces into pages of `perPage`, never splitting a space that fits on one page. */

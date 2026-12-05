@@ -83,6 +83,18 @@ export function fitText(s: string, size: number, max: number): string {
 }
 
 /**
+ * Like fitText, but a trailing place suffix (" #2") that tells same-named agents apart stays
+ * visible: the name before it is cut instead.
+ */
+export function fitLabel(s: string, size: number, max: number): string {
+  if (textWidth(s, size) <= max) return s;
+  const m = /^(.+?)((?: #\d+)+)$/.exec(s);
+  if (!m) return fitText(s, size, max);
+  const [, name, suffix] = m as unknown as [string, string, string];
+  return fitText(name, size, max - textWidth(suffix, size)) + suffix;
+}
+
+/**
  * Wrap into at most `lines` lines of `max` px, breaking after "-", "_", "/", " " or "." when
  * possible; the last line gets an ellipsis if text remains.
  */
@@ -160,7 +172,7 @@ export function slotSvg(view: SlotView, opts: ArtOptions = {}): string {
   if (sub) {
     // space name, then what tells this agent apart from the others in the space
     parts.push(text(14, 110, 15, "rgba(255,255,255,0.72)", fitText(folder, 15, 118)));
-    parts.push(text(14, 128, 15, "#ffffff", fitText(sub, 15, 118), { bold: true }));
+    parts.push(text(14, 128, 15, "#ffffff", fitLabel(sub, 15, 118), { bold: true }));
   } else {
     wrapText(folder, 15, 118).forEach((line, i) => parts.push(text(14, 110 + i * 18, 15, "rgba(255,255,255,0.88)", line)));
   }

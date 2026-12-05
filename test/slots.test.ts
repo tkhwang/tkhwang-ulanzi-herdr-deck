@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assignSlots, orderKeys, type SlotView } from "../src/core/slots.js";
+import { assignSlots, orderKeys, uniqueNames, type SlotView } from "../src/core/slots.js";
 import { agent } from "./helpers.js";
 
 describe("orderKeys", () => {
@@ -59,6 +59,16 @@ describe("assignSlots", () => {
     expect(sub([null, null])).toEqual(["#1", "#2"]);
     expect(sub(["main", null])).toEqual(["main", "#2"]);
     expect(sub(["review", "review", "fix"])).toEqual(["review #1", "review #2", "fix"]);
+  });
+
+  it("never gives two agents of one space the same name, even against literal names", () => {
+    expect(uniqueNames(["#2", null])).toEqual(["#2", "#2 #2"]);
+    expect(uniqueNames(["review", "review", "review #1"])).toEqual(["review #1 #1", "review #2", "review #1"]);
+    expect(uniqueNames([null, "#1", null])).toEqual(["#1 #1", "#1", "#3"]);
+    for (const names of [["#2", null], ["review", "review", "review #1"], [null, "#1", null], ["a", "a", "a"]]) {
+      const out = uniqueNames(names);
+      expect(new Set(out).size).toBe(out.length);
+    }
   });
 
   it("shifts later agents left when one closes", () => {

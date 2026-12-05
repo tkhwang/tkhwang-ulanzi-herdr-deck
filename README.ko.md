@@ -31,7 +31,7 @@ pnpm install
 
 ## 무엇을 하나요
 
-- **agent 하나에 키 하나.** herdr 창의 목록 순서대로 키를 채웁니다. 바탕색이 상태입니다 (진행 중 파랑, 응답 필요 주황 깜빡임, 여유 회색, 완료 초록, 오류 빨강). 왼쪽 위 배지는 space 번호, 오른쪽 위 배지는 agent 종류입니다 (Claude `C`, Codex `X`, Grok `G`). agent 가 있는 space 만 1번부터 세므로, 같은 space 의 agent 는 같은 번호로 나란히 놓입니다. 한 space 에 agent 가 여럿이면 space 이름 아래 둘째 줄(terminal 이름, 없으면 탭 이름)로 구분합니다. 상태를 보고하지 않는 terminal 은 어떤 프로그램이 돌든 넣지 않습니다.
+- **agent 하나에 키 하나.** space 단위로 키를 채웁니다. space 는 herdr 창의 목록 순서를 따르고, 같은 space 의 agent 는 붙여 둡니다. 바탕색이 상태입니다 (진행 중 파랑, 응답 필요 주황 깜빡임, 여유 회색, 완료 초록, 오류 빨강). 왼쪽 위 배지는 space 번호, 오른쪽 위 배지는 agent 종류입니다 (Claude `C`, Codex `X`, Grok `G`). agent 가 있는 space 만 1번부터 세므로, 같은 space 의 agent 는 같은 번호로 나란히 놓입니다. 한 space 에 agent 가 여럿이면 space 이름 아래 둘째 줄(terminal 이름, 없으면 탭 이름)로 구분합니다. 상태를 보고하지 않는 terminal 은 어떤 프로그램이 돌든 넣지 않습니다.
 - **focus 된 agent 가 눈에 띕니다.** herdr 창이 보여 주는 agent 의 키에는 흰 테두리를 두르고, 넓은 LCD 에 세부 정보를 보여 줍니다. 세션 제목, 지금 하는 일, 그 상태로 지난 시간, 기다리는 질문이 나옵니다.
 - **덱에서 답합니다.** agent 키를 누르면 herdr 창이 그 agent 로 바뀌고, 그다음 **승인** 또는 **거부** 를 누릅니다. **다음 응답** 은 응답이 필요한 다음 agent 로 이동합니다.
 
@@ -74,7 +74,7 @@ pnpm install
    [승인 ][거부 ][다음 ][ Prompt Display ]
    ```
 
-   **Agent Slot** 9개는 읽는 순서대로 번호가 매겨지고, **다음** 은 Next Waiting 입니다. 넓은 LCD 는 **Prompt Display** 이며, Studio 시계가 겹치지 않도록 `"SmallViewMode": 2` 가 들어갑니다.
+   **Agent Slot** 9개에는 읽는 순서대로 agent 가 들어가고, **다음** 은 Next Waiting 입니다. 넓은 LCD 는 **Prompt Display** 이며, Studio 시계가 겹치지 않도록 `"SmallViewMode": 2` 가 들어갑니다.
 
 Studio 는 메모리의 프로필로 파일을 다시 쓰므로, 배치는 Studio 가 꺼져 있을 때만 씁니다. `install.sh` 가 Studio 종료를 제안하고, 프로필을 `~/Library/Application Support/Ulanzi/herdrdeck-backups/` 에 백업한 뒤 폴더를 쓰고, Studio 를 다시 엽니다. 다른 키는 바뀌지 않습니다.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { fitText, kindBadge, kindLabel, labelSvg, lcdSvg, slotSvg, STATUS_STYLE, wrapText } from "../src/deck/keyart.js";
+import { fitLabel, fitText, kindBadge, kindLabel, labelSvg, lcdSvg, slotSvg, STATUS_STYLE, wrapText } from "../src/deck/keyart.js";
 import { agent } from "./helpers.js";
 
 describe("slotSvg", () => {
@@ -47,6 +47,15 @@ describe("slotSvg", () => {
     expect(svg).toContain(">2</text>");
     expect(svg).toMatch(/y="110"[^>]*>tk-octo<\/text>/);
     expect(svg).toMatch(/y="128"[^>]*>enhance-task-s.*…<\/text>/);
+  });
+
+  it("keeps the place suffix visible when a shared name is cut", () => {
+    const a = slotSvg({ kind: "agent", number: 2, sub: "enhance-task-suggestion #1", agent: agent("t1") });
+    const b = slotSvg({ kind: "agent", number: 2, sub: "enhance-task-suggestion #2", agent: agent("t2") });
+    expect(a).toMatch(/>enhance-.*… #1<\/text>/);
+    expect(b).toMatch(/>enhance-.*… #2<\/text>/);
+    expect(fitLabel("short #1", 15, 118)).toBe("short #1");
+    expect(fitLabel("a-very-long-name-without-suffix", 15, 118)).toBe(fitText("a-very-long-name-without-suffix", 15, 118));
   });
 
   it("escapes markup in labels", () => {

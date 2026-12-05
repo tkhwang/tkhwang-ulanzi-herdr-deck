@@ -90,7 +90,7 @@ export function agentsFromApp(ls: AppLs, status: AppStatus): Agent[] {
           stateChangeSeq: 0,
           focused: status.agent === t.terminal,
           label: space.name ?? null,
-          subLabel: t.name ?? tabLabel(tab.name),
+          subLabel: t.name?.trim() || tabLabel(tab.name),
           cwd: space.folder ?? null,
           workspaceId: space.id,
           tabId: tab.id,
@@ -175,7 +175,7 @@ export class HcSource implements AgentSource {
       stateChangeSeq: t.status_ms ?? 0,
       focused: false, // window focus is not known to hc; list() reports it
       label: where.space,
-      subLabel: t.name ?? tabLabel(where.tab),
+      subLabel: t.name?.trim() || tabLabel(where.tab),
       title: t.title ?? null,
       activity: t.status.msg ?? null,
       cwd: t.cwd ?? null,
