@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { parsePrompt } from "../src/core/prompt.js";
-import { assignSlots } from "../src/core/slots.js";
+import { assignSlots, placeAgents } from "../src/core/slots.js";
 import type { Agent } from "../src/core/source.js";
 import { STRINGS, type Lang } from "../src/deck/i18n.js";
 import { KEY_SIZE, LCD_HEIGHT, LCD_WIDTH, labelSvg, lcdSvg, slotSvg } from "../src/deck/keyart.js";
@@ -27,9 +27,11 @@ const sample: Agent[] = [
     status: "blocked",
     focused: true,
     label: "billing-service",
+    subLabel: "webhook-retry",
     title: "Retry payment webhooks",
   },
-  { ...base, id: "t3", terminalId: "t3", kind: "codex", status: "idle", focused: false, label: "web-dashboard" },
+  // a second agent in the same space: same number, told apart by its tab name
+  { ...base, id: "t3", terminalId: "t3", kind: "codex", status: "idle", focused: false, label: "billing-service", subLabel: "refund-api" },
   { ...base, id: "t4", terminalId: "t4", kind: "claude-code", status: "done", focused: false, label: "docs-site" },
   { ...base, id: "t5", terminalId: "t5", kind: "grok", status: "working", focused: false, label: "mobile-app" },
   { ...base, id: "t6", terminalId: "t6", kind: "codex", status: "blocked", focused: false, label: "infra-terraform" },
@@ -53,9 +55,10 @@ async function render(lang: Lang, raster: Rasterizer): Promise<Buffer> {
   const views = assignSlots(sample, 9).views;
   const keys: string[] = [backSvg(lang === "ko" ? "뒤로" : "Back"), ...views.map((v) => slotSvg(v, { lang }))];
   const shared = [labelSvg(s.approve, "#15803d"), labelSvg(s.deny, "#b91c1c"), labelSvg(s.nextWaiting, "#b45309")];
-  const focused = sample.find((a) => a.focused) as Agent;
+  const focused = placeAgents(sample).flat().find((p) => p.agent.focused);
+  if (!focused) throw new Error("sample has no focused agent");
   const lcd = lcdSvg({
-    focused: { agent: focused, number: 2 },
+    focused,
     counts: { blocked: 2, working: 2, total: sample.length },
     elapsedMs: 3 * 60_000,
     lang,

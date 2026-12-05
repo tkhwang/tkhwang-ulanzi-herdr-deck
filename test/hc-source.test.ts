@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { CliError, type Runner } from "../src/sources/hc/cli.js";
-import { agentsFromApp, HcSource, toStatus, type AppLs } from "../src/sources/hc/source.js";
+import { agentsFromApp, HcSource, tabLabel, toStatus, type AppLs } from "../src/sources/hc/source.js";
 
 const appLs: AppLs = {
   spaces: [
@@ -49,10 +49,45 @@ const source = (run: Runner) => new HcSource({ run, hcPath: "/x/hc", herdrAppPat
 describe("agentsFromApp", () => {
   it("keeps only terminals that report a status, in window order, with focus from status", () => {
     const agents = agentsFromApp(appLs, { agent: "t1wk" });
-    expect(agents.map((a) => [a.id, a.status, a.kind, a.label, a.focused])).toEqual([
-      ["t13", "blocked", "claude-code", "monask", false],
-      ["t1wk", "working", "codex", "reviewer", true],
+    expect(agents.map((a) => [a.id, a.status, a.kind, a.label, a.subLabel, a.focused])).toEqual([
+      ["t13", "blocked", "claude-code", "monask", null, false],
+      ["t1wk", "working", "codex", "feat-setup-repo", "reviewer", true],
     ]);
+  });
+
+  it("names agents of one space by terminal name, else tab name, and drops codex without a status", () => {
+    const ls: AppLs = {
+      spaces: [
+        {
+          id: "spB",
+          name: "tk-octo",
+          folder: "/repo",
+          tabs: [
+            { id: "tb1", name: "1", terminals: [{ terminal: "t24v", pane: "p1", status: null, app: "codex", name: null }] },
+            {
+              id: "tb2",
+              name: "feat/enhance-task-suggestion",
+              terminals: [{ terminal: "t24w", pane: "p2", status: "idle", app: "claude-code", name: null }],
+            },
+            { id: "tb3", name: "2", terminals: [{ terminal: "t24x", pane: "p3", status: "done", app: "claude-code", name: null }] },
+            { id: "tb4", name: "feat/blank", terminals: [{ terminal: "t24y", pane: "p4", status: "idle", app: "claude-code", name: " " }] },
+          ],
+        },
+      ],
+    };
+    expect(agentsFromApp(ls, {}).map((a) => [a.id, a.label, a.subLabel, a.workspaceId])).toEqual([
+      ["t24w", "tk-octo", "enhance-task-suggestion", "spB"],
+      ["t24x", "tk-octo", null, "spB"],
+      ["t24y", "tk-octo", "blank", "spB"], // a blank terminal name falls back to the tab name
+    ]);
+  });
+
+  it("shows only tab names that say more than a number", () => {
+    expect(tabLabel("feat/resume-started-task")).toBe("resume-started-task");
+    expect(tabLabel("intent.md")).toBe("intent.md");
+    expect(tabLabel("3")).toBeNull();
+    expect(tabLabel(" ")).toBeNull();
+    expect(tabLabel(null)).toBeNull();
   });
 
   it("maps unknown status strings to unknown", () => {
@@ -74,14 +109,14 @@ describe("HcSource", () => {
       "herdr-app status": new CliError("herdr-app", ["status"], "no window"),
       "hc ls --json": JSON.stringify({
         terminals: [
-          { address: "t13", agent: "claude-code", cwd: "/r", state: "live", status: "blocked", where: "monask / 1" },
+          { address: "t13", agent: "claude-code", cwd: "/r", state: "live", status: "blocked", where: "monask / feat/x" },
           { address: "t15", agent: "zsh", state: "live" },
           { address: "t9", agent: "claude-code", state: "finished", status: "done" },
         ],
       }),
     });
     const agents = await source(run).list();
-    expect(agents.map((a) => [a.id, a.status, a.label, a.focused])).toEqual([["t13", "blocked", "monask", false]]);
+    expect(agents.map((a) => [a.id, a.status, a.label, a.subLabel, a.focused])).toEqual([["t13", "blocked", "monask", "x", false]]);
   });
 
   it("get() returns status_ms as the change marker", async () => {
@@ -92,10 +127,16 @@ describe("HcSource", () => {
         cwd: "/r",
         status: { app: "claude-code", state: "blocked" },
         status_ms: 1795851663199,
-        labels: { where: "monask / 1" },
+        labels: { where: "monask / feat/resume-task" },
       }),
     });
-    expect(await source(run).get("t13")).toMatchObject({ id: "t13", status: "blocked", stateChangeSeq: 1795851663199, label: "monask" });
+    expect(await source(run).get("t13")).toMatchObject({
+      id: "t13",
+      status: "blocked",
+      stateChangeSeq: 1795851663199,
+      label: "monask",
+      subLabel: "resume-task",
+    });
   });
 
   it("get() returns null for a finished or missing terminal, but throws when core is down", async () => {

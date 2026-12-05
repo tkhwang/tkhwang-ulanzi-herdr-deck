@@ -14,8 +14,13 @@ export interface Agent {
   /** Changes on every status report (hc: status_ms); part of the stale-press check. 0 when unknown. */
   readonly stateChangeSeq: number;
   readonly focused: boolean;
-  /** Human label: terminal name, else its space name. */
+  /** Name of the space (herdr workspace) the agent lives in. Keys sharing a space share a number. */
   readonly label: string | null;
+  /**
+   * What tells this agent apart inside its space: the terminal's own name, else its tab's name
+   * (last "/" segment), null when neither says more than a default tab number.
+   */
+  readonly subLabel?: string | null;
   /** Session title the agent reports (e.g. Claude Code's conversation summary). Filled by get(). */
   readonly title?: string | null;
   /** What the agent says it is doing right now. Filled by get(). */

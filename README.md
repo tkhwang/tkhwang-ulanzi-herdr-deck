@@ -31,7 +31,7 @@ Both quit and reopen Ulanzi Studio when needed and back your profile up first. D
 
 ## What you get
 
-- **One key per agent.** Agents fill the keys in the order the herdr window lists them. The background is the status (blue working, amber needs input and blinking, gray idle, green done, red error), the top-left badge is the key number, and the top-right badge is the agent kind (Claude `C`, Codex `X`, Grok `G`).
+- **One key per agent.** Agents fill the keys space by space: spaces in the order the herdr window lists them, each space's agents together. The background is the status (blue working, amber needs input and blinking, gray idle, green done, red error), the top-left badge is the space number, and the top-right badge is the agent kind (Claude `C`, Codex `X`, Grok `G`). Spaces that hold agents are numbered from 1, so agents of one space share a number and sit side by side; when a space holds several, the second line under the space name tells them apart (terminal name, else tab name). Terminals that report no status are left out, whatever program runs in them.
 - **The focused agent stands out.** The agent shown in the herdr window gets a white border, and the wide LCD shows its details: session title, what it is doing, how long it has been in that status, or the question it is waiting on.
 - **Answer from the deck.** Press an agent key to bring it up in herdr, then **Approve** or **Deny**. **Next waiting** jumps to the next agent that needs input.
 
@@ -74,7 +74,7 @@ pnpm install
    [Appr ][Deny ][Next ][ Prompt Display ]
    ```
 
-   The nine **Agent Slot** keys are numbered in reading order, **Next** is Next Waiting, and the wide LCD is **Prompt Display** with `"SmallViewMode": 2` so Studio's clock does not cover it.
+   The nine **Agent Slot** keys take agents in reading order, **Next** is Next Waiting, and the wide LCD is **Prompt Display** with `"SmallViewMode": 2` so Studio's clock does not cover it.
 
 Studio rewrites its profile from memory, so the layout is written only while Studio is closed: `install.sh` offers to quit it, backs the profile up to `~/Library/Application Support/Ulanzi/herdrdeck-backups/`, writes the folder, and opens Studio again. Your other keys are not changed.
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { fitText, kindBadge, kindLabel, labelSvg, lcdSvg, slotSvg, STATUS_STYLE, wrapText } from "../src/deck/keyart.js";
+import { fitLabel, fitText, kindBadge, kindLabel, labelSvg, lcdSvg, slotSvg, STATUS_STYLE, wrapText } from "../src/deck/keyart.js";
 import { agent } from "./helpers.js";
 
 describe("slotSvg", () => {
   it("paints the status colour with number, kind, status label and folder", () => {
-    const svg = slotSvg({ kind: "agent", number: 3, agent: agent("t1", { status: "working", label: "feat-setup-repo" }) }, { lang: "ko" });
+    const svg = slotSvg({ kind: "agent", number: 3, sub: null, agent: agent("t1", { status: "working", label: "feat-setup-repo" }) }, { lang: "ko" });
     expect(svg).toContain(`fill="${STATUS_STYLE.working.bg}"`);
     expect(svg).toContain(">3</text>");
     expect(svg).toContain('fill="#c15f3c" stroke="#ffffff"'); // Claude badge
@@ -15,8 +15,8 @@ describe("slotSvg", () => {
   });
 
   it("marks the focused agent with a white border and an inverted badge, keeping the status colour", () => {
-    const plain = slotSvg({ kind: "agent", number: 1, agent: agent("t1", { status: "idle" }) });
-    const focused = slotSvg({ kind: "agent", number: 1, agent: agent("t1", { status: "idle", focused: true }) });
+    const plain = slotSvg({ kind: "agent", number: 1, sub: null, agent: agent("t1", { status: "idle" }) });
+    const focused = slotSvg({ kind: "agent", number: 1, sub: null, agent: agent("t1", { status: "idle", focused: true }) });
     expect(plain).not.toContain('stroke="#ffffff" stroke-width="8"');
     expect(focused).toContain('stroke="#ffffff" stroke-width="8"');
     expect(focused).toContain('<circle cx="36" cy="36" r="24" fill="#ffffff"/>');
@@ -25,29 +25,45 @@ describe("slotSvg", () => {
 
   it("blinks only blocked agents, and keeps the focus border on both frames", () => {
     const blocked = agent("t1", { status: "blocked", focused: true });
-    const a = slotSvg({ kind: "agent", number: 1, agent: blocked }, { blinkAlt: false });
-    const b = slotSvg({ kind: "agent", number: 1, agent: blocked }, { blinkAlt: true });
+    const a = slotSvg({ kind: "agent", number: 1, sub: null, agent: blocked }, { blinkAlt: false });
+    const b = slotSvg({ kind: "agent", number: 1, sub: null, agent: blocked }, { blinkAlt: true });
     expect(a).toContain(`fill="${STATUS_STYLE.blocked.bg}"`);
     expect(b).toContain(`fill="${STATUS_STYLE.blocked.bgAlt}"`);
     expect(b).toContain('stroke-width="8"');
 
     const working = agent("t1", { status: "working" });
-    expect(slotSvg({ kind: "agent", number: 1, agent: working }, { blinkAlt: true })).toBe(
-      slotSvg({ kind: "agent", number: 1, agent: working }, { blinkAlt: false }),
+    expect(slotSvg({ kind: "agent", number: 1, sub: null, agent: working }, { blinkAlt: true })).toBe(
+      slotSvg({ kind: "agent", number: 1, sub: null, agent: working }, { blinkAlt: false }),
     );
   });
 
   it("writes status and navigation text in English by default", () => {
-    expect(slotSvg({ kind: "agent", number: 1, agent: agent("t1", { status: "blocked" }) })).toContain(">Needs input</text>");
+    expect(slotSvg({ kind: "agent", number: 1, sub: null, agent: agent("t1", { status: "blocked" }) })).toContain(">Needs input</text>");
     expect(slotSvg({ kind: "more", hidden: 2, page: 1, pages: 3 })).toContain(">Next 2/3</text>");
   });
 
+  it("puts the space name above the name that tells agents of one space apart", () => {
+    const svg = slotSvg({ kind: "agent", number: 2, sub: "enhance-task-suggestion", agent: agent("t1", { label: "tk-octo" }) });
+    expect(svg).toContain(">2</text>");
+    expect(svg).toMatch(/y="110"[^>]*>tk-octo<\/text>/);
+    expect(svg).toMatch(/y="128"[^>]*>enhance-task-s.*…<\/text>/);
+  });
+
+  it("keeps the place suffix visible when a shared name is cut", () => {
+    const a = slotSvg({ kind: "agent", number: 2, sub: "enhance-task-suggestion #1", agent: agent("t1") });
+    const b = slotSvg({ kind: "agent", number: 2, sub: "enhance-task-suggestion #2", agent: agent("t2") });
+    expect(a).toMatch(/>enhance-.*… #1<\/text>/);
+    expect(b).toMatch(/>enhance-.*… #2<\/text>/);
+    expect(fitLabel("short #1", 15, 118)).toBe("short #1");
+    expect(fitLabel("a-very-long-name-without-suffix", 15, 118)).toBe(fitText("a-very-long-name-without-suffix", 15, 118));
+  });
+
   it("escapes markup in labels", () => {
-    expect(slotSvg({ kind: "agent", number: 1, agent: agent("t1", { label: "a<b>&c" }) })).toContain("a&lt;b&gt;&amp;c");
+    expect(slotSvg({ kind: "agent", number: 1, sub: null, agent: agent("t1", { label: "a<b>&c" }) })).toContain("a&lt;b&gt;&amp;c");
   });
 
   it("draws empty and more keys", () => {
-    expect(slotSvg({ kind: "empty", number: 4 })).toContain(">4</text>");
+    expect(slotSvg({ kind: "empty" })).not.toContain("<text");
     const more = slotSvg({ kind: "more", hidden: 5, page: 0, pages: 2 }, { lang: "ko" });
     expect(more).toContain(">+5</text>");
     expect(more).toContain(">다음 1/2</text>");
@@ -107,12 +123,19 @@ describe("lcdSvg", () => {
     expect(svg).toContain(">응답 필요 1 · 진행 중 2 · 전체 4</text>");
   });
 
-  it("falls back to the label when there is no title, and a dot when the agent is on another page", () => {
+  it("falls back to the label when there is no title, and a dot when the space number is unknown", () => {
     const a = agent("t13", { focused: true, label: "skills" });
     const svg = lcdSvg({ focused: { agent: a, number: null }, counts, elapsedMs: null, lang: "en" });
     expect(svg).toContain(">·</text>");
     expect(svg).toContain(">skills</text>");
     expect(svg).toContain(">Claude · skills</text>");
+  });
+
+  it("adds the name that tells the agent apart inside its space to the meta line", () => {
+    const a = agent("t24w", { focused: true, label: "tk-octo", title: "start-task" });
+    const svg = lcdSvg({ focused: { agent: a, number: 2, sub: "enhance-task" }, counts, elapsedMs: null, lang: "en" });
+    expect(svg).toContain(">2</text>");
+    expect(svg).toContain(">Claude · tk-octo · enhance-task</text>");
   });
 
   it("says so when no agent is focused", () => {

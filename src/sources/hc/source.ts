@@ -57,13 +57,31 @@ export interface HcSourceOptions {
   spawn?: typeof spawnLines;
 }
 
+/**
+ * A tab name worth showing to tell agents apart: null for unnamed or default-numbered tabs
+ * ("1", "2"), else its last "/" segment ("feat/resume-task" -> "resume-task").
+ */
+export function tabLabel(name: string | null | undefined): string | null {
+  const n = name?.trim();
+  if (!n || /^\d+$/.test(n)) return null;
+  return n.split("/").filter(Boolean).pop() ?? n;
+}
+
+/** hc's "where" label, "space / tab"; the tab part may itself contain " / ". */
+function splitWhere(where: string | null | undefined): { space: string | null; tab: string | null } {
+  if (!where) return { space: null, tab: null };
+  const [space, ...tab] = where.split(" / ");
+  return { space: space || null, tab: tab.length ? tab.join(" / ") : null };
+}
+
 /** Agents in window order: spaces > tabs > terminals, keeping terminals that report a status. */
 export function agentsFromApp(ls: AppLs, status: AppStatus): Agent[] {
   const agents: Agent[] = [];
   for (const space of ls.spaces) {
     for (const tab of space.tabs) {
       for (const t of tab.terminals) {
-        if (t.status == null) continue; // plain programs report no status: not an agent
+        // plain programs report no status: not an agent, even when herdr names its app (e.g. codex)
+        if (t.status == null) continue;
         agents.push({
           id: t.terminal,
           terminalId: t.terminal,
@@ -71,7 +89,8 @@ export function agentsFromApp(ls: AppLs, status: AppStatus): Agent[] {
           status: toStatus(t.status),
           stateChangeSeq: 0,
           focused: status.agent === t.terminal,
-          label: t.name ?? space.name ?? null,
+          label: space.name ?? null,
+          subLabel: t.name?.trim() || tabLabel(tab.name),
           cwd: space.folder ?? null,
           workspaceId: space.id,
           tabId: tab.id,
@@ -86,18 +105,22 @@ export function agentsFromApp(ls: AppLs, status: AppStatus): Agent[] {
 export function agentsFromHc(terminals: readonly HcLsTerminal[]): Agent[] {
   return terminals
     .filter((t) => t.state === "live" && t.status != null)
-    .map((t) => ({
-      id: t.address,
-      terminalId: t.address,
-      kind: t.agent ?? null,
-      status: toStatus(t.status),
-      stateChangeSeq: 0,
-      focused: false,
-      label: t.where?.split(" / ")[0] ?? null,
-      cwd: t.cwd ?? null,
-      workspaceId: "",
-      tabId: "",
-    }));
+    .map((t) => {
+      const where = splitWhere(t.where);
+      return {
+        id: t.address,
+        terminalId: t.address,
+        kind: t.agent ?? null,
+        status: toStatus(t.status),
+        stateChangeSeq: 0,
+        focused: false,
+        label: where.space,
+        subLabel: tabLabel(where.tab),
+        cwd: t.cwd ?? null,
+        workspaceId: "",
+        tabId: "",
+      };
+    });
 }
 
 export class HcSource implements AgentSource {
@@ -143,6 +166,7 @@ export class HcSource implements AgentSource {
       return null;
     }
     if (t.state !== "live" || !t.status?.state) return null;
+    const where = splitWhere(t.labels?.["where"]);
     return {
       id: t.address,
       terminalId: t.address,
@@ -150,7 +174,8 @@ export class HcSource implements AgentSource {
       status: toStatus(t.status.state),
       stateChangeSeq: t.status_ms ?? 0,
       focused: false, // window focus is not known to hc; list() reports it
-      label: t.name ?? t.labels?.["where"]?.split(" / ")[0] ?? null,
+      label: where.space,
+      subLabel: t.name?.trim() || tabLabel(where.tab),
       title: t.title ?? null,
       activity: t.status.msg ?? null,
       cwd: t.cwd ?? null,
